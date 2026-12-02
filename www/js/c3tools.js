@@ -472,7 +472,7 @@ export function c3Tools(connect, ctx = {}) {
         image: { type: 'string', description: 'from image: the tag' },
         where: { type: 'string', enum: ['native', 'container'], description: 'default native (a build runs natively)' },
         store: { type: 'string', enum: ['corDB', 'mongoc'], description: 'default corDB' },
-        history: { type: 'string', enum: ['none', 'corDB', 'timescale'], description: 'temporal history, default none' },
+        history: { type: 'string', enum: ['none', 'corDB', 'timescale', 'mongoc'], description: 'temporal history, default none' },
         port: { type: 'integer', description: 'default: the first free one from 1026' },
         bridges: { type: 'array', items: { type: 'string' }, description: 'bridges to load: ["dds"]' },
         websocket: { type: 'boolean', description: 'the WebSocket transport (live values without HTTP subscriptions)' },
@@ -691,7 +691,7 @@ export function c3Tools(connect, ctx = {}) {
         }
         if (spec.history && !troe) {
           throw new Error('this broker keeps no temporal history' + (build.ok ? ' (--troe none)' : ' (its temporal API does not answer)')
-            + ' - the history cannot be written. Start a broker with --troe corDB (or timescale) for it, or populate without history.');
+            + ' - the history cannot be written. Start a broker with --troe corDB (or timescale, or mongoc) for it, or populate without history.');
         }
 
         //

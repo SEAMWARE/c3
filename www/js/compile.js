@@ -105,6 +105,7 @@ const HTTP_SERVERS = [
 const TROES = [
   ['TROE_CORDB',     'corDB'],
   ['TROE_TIMESCALE', 'TimescaleDB'],
+  ['TROE_MONGOC',    'MongoDB'],
 ];
 const TROE_NAMES = new Set(TROES.map(([n]) => n));
 const HTTP_LABEL = Object.fromEntries(HTTP_SERVERS.map(([id, label]) => [id, label]));
@@ -170,7 +171,7 @@ function shellQuote(a) {
 const DOC_BASE = 'https://github.com/SEAMWARE/coraine/blob/main/doc/';
 const MODE_DOC = { release: 'Build mode: Release', pgo: 'Build mode: Profile-guided', tune: 'Build mode: Tuned for a workload', debug: 'Build mode: Debug' };
 const HTTP_DOC = { mhd: 'HTTP server: libmicrohttpd', builtin: ['HTTP server: corHttp', 'HTTP server: corHttp (built in)'] };
-const TROE_DOC = { TROE_CORDB: 'Temporal: corDB', TROE_TIMESCALE: 'Temporal: TimescaleDB' };
+const TROE_DOC = { TROE_CORDB: 'Temporal: corDB', TROE_TIMESCALE: 'Temporal: TimescaleDB', TROE_MONGOC: 'Temporal: MongoDB' };
 const STORE_DOC = { false: 'Store: corDB only', true: 'Store: corDB + mongoc' };
 const BRIDGE_DOC = { mqtt: 'MQTT', modbus: 'Modbus', dds: 'DDS', ckan: 'CKAN', opcua: 'OPC UA', aas: 'AAS' };
 
@@ -856,7 +857,7 @@ export class Compile {
     sn.className = 'cp-note' + ((!cc.mongoc && mongoc) ? ' warn' : '');
 
     //
-    // Temporal history: corDB and TimescaleDB, any of them - the source's switches; an older source without them
+    // Temporal history: corDB, TimescaleDB and MongoDB, any of them - the source's switches; an older source without them
     // builds both
     //
     const troes = TROES.filter(([n]) => this.features.some((f) => f.name === n));
@@ -876,8 +877,11 @@ export class Compile {
     }));
     const troeOn = troes.filter(([n]) => this.isOn(n) && this.forcedBy(this.features.find((x) => x.name === n)).length === 0).map(([, label]) => label);
     troe.hidden = troes.length === 0;
+    const troeMongoWithout = !cc.mongoc && troeOn.includes('MongoDB');
     tn.textContent = (troes.length === 0) ? t('corDB and TimescaleDB, always built by this source')
-      : (troeOn.length === 0 ? t('None: no history in the broker - keep it elsewhere, by subscription: QuantumLeap, Cygnus, Kafnus') : '');
+      : (troeOn.length === 0 ? t('None: no history in the broker - keep it elsewhere, by subscription: QuantumLeap, Cygnus, Kafnus')
+      : (troeMongoWithout ? t('The mongo-c driver v2 is not installed here: this build would stop. Untick MongoDB, or install it.') : ''));
+    tn.className = 'cp-note' + (troeMongoWithout ? ' warn' : '');
 
     //
     // Features
