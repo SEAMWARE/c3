@@ -187,7 +187,7 @@ const FORM_HELP = {
   name: [tk('Name'), tk('c³\'s name for this broker: its directory, its log, its row in the list. Empty: the build\'s name and the port. Starting again with a name c³ keeps replaces that broker\'s options.')],
   runs: [tk('Runs'), tk('**Native**: the broker is a process on this machine. **Container**: it runs in Docker or Podman - an image always runs in a container.')],
   store: [tk('Current state DB'), tk('Where the broker keeps the entities as they are now - the answer to a query or a GET of an entity.\n\n- **corDB**: coraine\'s own database, files in a directory (`--dbDir`) - they survive a restart.\n- **ramDB**: in memory only - fast, and gone when the broker stops. For tests and demos.\n- **mongoc**: MongoDB, in a container c³ starts beside the broker.')],
-  history: [tk('History DB'), tk('Where the broker keeps every value an attribute has had - the temporal API (TRoE, `/temporal/entities`). **none**: no history.\n\n- **corDB**: coraine\'s own, beside the current state.\n- **timescale**: PostgreSQL with TimescaleDB, in a container c³ starts beside the broker.')],
+  history: [tk('History DB'), tk('Where the broker keeps every value an attribute has had - the temporal API (TRoE, `/temporal/entities`). **none**: no history.\n\n- **corDB**: coraine\'s own, beside the current state.\n- **timescale**: PostgreSQL with TimescaleDB, in a container c³ starts beside the broker.\n- **mongoc**: MongoDB, in a container c³ starts beside the broker - the same one as a mongoc current state\'s, in databases of its own.')],
   port: [tk('Port'), tk('The broker\'s HTTP port: where the NGSI-LD API answers (`--port`). 1026 is NGSI-LD\'s usual one.')],
   healthPort: [tk('Health port'), tk('A second port with only the health report (`--healthPort`): c³ reads it every few seconds for the broker\'s state, memory and requests. Empty: none - c³ then knows less about the broker.')],
   grace: [tk('Grace (s)'), tk('On **Stop**, the seconds the broker has to finish what it is doing after SIGTERM, before c³ kills it (SIGKILL).')],
@@ -2526,7 +2526,8 @@ export class Run {
       : f.dbPath ? t('a directory of your own: Forget never deletes it') : t('empty: c³\'s own directory, the one greyed in the field');
 
     this.seg('rn-history', [['none', t('none'), ''], ['corDB', 'corDB', noPlugin('troe', 'corDB')],
-      ['timescale', 'timescale', noPlugin('troe', 'timescale') || (cont ? '' : noCont)]], f.history, (v) => { f.history = v; this.changed(); });
+      ['timescale', 'timescale', noPlugin('troe', 'timescale') || (cont ? '' : noCont)],
+      ['mongoc', 'mongoc', noPlugin('troe', 'mongoc') || (cont ? '' : noCont)]], f.history, (v) => { f.history = v; this.changed(); });
 
     //
     // Ports

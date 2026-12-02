@@ -218,7 +218,7 @@ typedef struct Def
   char  store[16];                               // corDB, ramDB, mongoc
   bool  dbDir;                                   // corDB: kept on disk
   char  dbPath[1024];                            // corDB on disk, native: the directory chosen; "": <run>/<name>/data
-  char  history[16];                             // none, corDB, timescale
+  char  history[16];                             // none, corDB, timescale, mongoc
   int   port;
   int   healthPort;                              // 0: none
   bool  ws;                                      // --transports ws
@@ -658,7 +658,8 @@ static bool nameOk(const char* name)
 
 //
 // dbNameOf - the database a broker's mongoc and timescale use: its own, so brokers of one set do not share
-// their data (c3_<name>, with . and - as _)
+// their data (c3_<name>, with . and - as _; the history's c3_<name>_h - a mongoc history on the store's server
+// must not have the store's name)
 //
 static void dbNameOf(const char* name, const char* suffix, char* out, int outLen)
 {
@@ -2048,9 +2049,9 @@ static bool defParse(CorNode* oP, Def* dP, char* err, int errLen)
     snprintf(err, errLen, "the database directory is an absolute path - not '%s'", dP->dbPath);
     return false;
   }
-  if ((strcmp(dP->history, "none") != 0) && (strcmp(dP->history, "corDB") != 0) && (strcmp(dP->history, "timescale") != 0))
+  if ((strcmp(dP->history, "none") != 0) && (strcmp(dP->history, "corDB") != 0) && (strcmp(dP->history, "timescale") != 0) && (strcmp(dP->history, "mongoc") != 0))
   {
-    snprintf(err, errLen, "\"history\" is none, corDB or timescale");
+    snprintf(err, errLen, "\"history\" is none, corDB, timescale or mongoc");
     return false;
   }
 
@@ -2462,7 +2463,7 @@ static int needs(const Def* dP)
   if (strcmp(dP->from, "command") == 0)          // its services, if it has any, are its own
     return 0;
 
-  if (strcmp(dP->store, "mongoc") == 0)
+  if ((strcmp(dP->store, "mongoc") == 0) || (strcmp(dP->history, "mongoc") == 0))
     mask |= 1 << KIND_MONGO;
   if (strcmp(dP->history, "timescale") == 0)
     mask |= 1 << KIND_TIMESCALE;
@@ -2848,6 +2849,14 @@ static bool argvMake(const Def* dP, const int* ports, bool discovery, Argv* aP, 
     argAdd(aP, "--troeHost");  argAdd(aP, byName ? svc : "127.0.0.1");
     argAdd(aP, "--troePort");  argAddf(aP, "%d", byName ? kinds[KIND_TIMESCALE].port : ports[KIND_TIMESCALE]);
     argAdd(aP, "--troeUser");  argAdd(aP, "postgres");
+    argAdd(aP, "--troeName");  argAdd(aP, db);
+  }
+  else if (strcmp(dP->history, "mongoc") == 0)    // the same MongoDB as a mongoc store's, in databases of its own (c3_<name>_h-<tenant>)
+  {
+    svcName(dP->set, KIND_MONGO, svc, sizeof(svc));
+    dbNameOf(dP->name, "_h", db, sizeof(db));
+    argAdd(aP, "--troeHost");  argAdd(aP, byName ? svc : "127.0.0.1");
+    argAdd(aP, "--troePort");  argAddf(aP, "%d", byName ? kinds[KIND_MONGO].port : ports[KIND_MONGO]);
     argAdd(aP, "--troeName");  argAdd(aP, db);
   }
 

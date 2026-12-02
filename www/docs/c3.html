@@ -241,13 +241,14 @@ broker:</p>
   <tr><th>Choice</th><th>Service (container)</th></tr>
   <tr><td>store mongoc</td><td>MongoDB (<code>mongo:8.2</code>)</td></tr>
   <tr><td>history timescale</td><td>PostgreSQL + TimescaleDB (<code>timescale/timescaledb-ha:pg16</code>)</td></tr>
+  <tr><td>history mongoc</td><td>MongoDB (<code>mongo:8.2</code>), the store mongoc's one</td></tr>
   <tr><td>the mqtt bridge, no bridge configuration file</td><td>Mosquitto (<code>eclipse-mosquitto:2</code>)</td></tr>
 </table>
 <ul>
   <li>Each field has a <b>?</b> that says what it is. The <b>current state DB</b> - corDB (on disk: a directory chosen
   with a folder picker, or c³'s own; a container's volume), ramDB (in memory only) or mongoc; <b>Forget and delete
-  data</b> never deletes a directory chosen - the <b>history DB</b> (<code>--troe</code> none, corDB or
-  timescale), the port and health port, the grace period (seconds from SIGTERM to SIGKILL), the WebSocket transport,
+  data</b> never deletes a directory chosen - the <b>history DB</b> (<code>--troe</code> none, corDB, timescale or
+  mongoc - coraine after 0.8.0), the port and health port, the grace period (seconds from SIGTERM to SIGKILL), the WebSocket transport,
   the admin API, distributed operations, <code>-v</code>.</li>
   <li><b>Bridges</b> - every bridge c³ knows, those the broker lacks greyed with the reason; CKAN, OPC UA, AAS and
   the mappers' buttons show only with their bridge ticked. Without a bridge configuration file of one's own, c³
