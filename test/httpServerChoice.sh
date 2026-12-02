@@ -2,8 +2,9 @@
 #
 # httpServerChoice.sh - Compile's HTTP server choice reaches coraine-build: POST /api/builds/command (nothing run)
 # takes httpServer mhd (the default, left out of the command), builtin, or both (--http-server both: the broker
-# carries both and picks one at start); anything else is a 400; with pgo / tune only mhd (422: coraine-build
-# trains with libmicrohttpd alone); and PUT /api/compile/choice keeps both in the configuration.
+# carries both and picks one at start); anything else is a 400; with pgo / tune not both (422: the training runs
+# one server), and builtin passed on (coraine-build takes it from coraine#657, an older one refuses it itself);
+# and PUT /api/compile/choice keeps both in the configuration.
 #
 # Copyright 2026 Seamware
 # SPDX-License-Identifier: Apache-2.0
@@ -52,8 +53,11 @@ expect '{"mode":"release","features":{},"httpServer":"mhd"}'      200 "'--http-s
 expect '{"mode":"release","features":{},"httpServer":"builtin"}'  200 "a[a.index('--http-server')+1] == 'builtin'"                    'builtin'
 expect '{"mode":"release","features":{},"httpServer":"both"}'     200 "a[a.index('--http-server')+1] == 'both'"                       'both'
 expect '{"mode":"release","features":{},"httpServer":"apache"}'   400 ''                                                              'an unknown server'
-expect '{"mode":"pgo","features":{},"httpServer":"both"}'         422 'not built with --pgo'                                                              'both with pgo'
-expect '{"mode":"tune","workload":"/tmp/w.json","features":{},"httpServer":"builtin"}' 422 'not built with --tune'                                         'builtin with tune'
+echo '{}' > "$DIR/w.json"
+expect '{"mode":"pgo","features":{},"httpServer":"both"}'         422 'both HTTP servers are not built with --pgo'                                        'both with pgo'
+expect '{"mode":"tune","workload":"'"$DIR/w.json"'","features":{},"httpServer":"both"}' 422 'both HTTP servers are not built with --tune'                 'both with tune'
+expect '{"mode":"pgo","features":{},"httpServer":"builtin"}'      200 "'--pgo' in a and a[a.index('--http-server')+1] == 'builtin'"                     'builtin with pgo' trains
+expect '{"mode":"tune","workload":"'"$DIR/w.json"'","features":{},"httpServer":"builtin"}' 200 "'--tune' in a and a[a.index('--http-server')+1] == 'builtin'" 'builtin with tune' trains
 
 #
 # The choice kept: PUT /api/compile/choice takes both, and the configuration file holds it

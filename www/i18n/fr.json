@@ -1743,5 +1743,9 @@
   "on this machine, started outside c³": "sur cette machine, démarré hors de c³",
   "{url} did not stop within 60 s": "{url} ne s'est pas arrêté en 60 s",
   "Where the broker keeps every value an attribute has had - the temporal API (TRoE, `/temporal/entities`). **none**: no history.\n\n- **corDB**: coraine's own, beside the current state.\n- **timescale**: PostgreSQL with TimescaleDB, in a container c³ starts beside the broker.\n- **mongoc**: MongoDB, in a container c³ starts beside the broker - the same one as a mongoc current state's, in databases of its own.": "Où le broker garde chaque valeur qu'un attribut a eue - l'API temporelle (TRoE, `/temporal/entities`). **aucun** : pas d'historique.\n\n- **corDB** : celle de coraine, à côté de l'état actuel.\n- **timescale** : PostgreSQL avec TimescaleDB, dans un conteneur que c³ démarre à côté du broker.\n- **mongoc** : MongoDB, dans un conteneur que c³ démarre à côté du broker - le même que celui d'un état actuel mongoc, dans des bases de données à lui.",
-  "The mongo-c driver v2 is not installed here: this build would stop. Untick MongoDB, or install it.": "Le pilote mongo-c v2 n'est pas installé ici : cette compilation s'arrêterait. Décochez MongoDB, ou installez-le."
+  "The mongo-c driver v2 is not installed here: this build would stop. Untick MongoDB, or install it.": "Le pilote mongo-c v2 n'est pas installé ici : cette compilation s'arrêterait. Décochez MongoDB, ou installez-le.",
+  "{mode} builds one HTTP server - tick the other to swap": "{mode} compile un seul serveur HTTP - cochez l'autre pour les échanger",
+  "{mode} builds one HTTP server: ticking it unticks {server}.": "{mode} compile un seul serveur HTTP : le cocher décoche {server}.",
+  "Not with both HTTP servers: the training runs one, the other would be built untrained. Untick one under HTTP server for this.": "Pas avec les deux serveurs HTTP : l'entraînement en utilise un, l'autre serait compilé sans entraînement. Décochez-en un sous Serveur HTTP pour cela.",
+  "not with both servers": "pas avec les deux serveurs"
 }

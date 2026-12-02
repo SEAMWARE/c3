@@ -1743,5 +1743,9 @@
   "on this machine, started outside c³": "auf diesem Rechner, außerhalb von c³ gestartet",
   "{url} did not stop within 60 s": "{url} hat in 60 s nicht gestoppt",
   "Where the broker keeps every value an attribute has had - the temporal API (TRoE, `/temporal/entities`). **none**: no history.\n\n- **corDB**: coraine's own, beside the current state.\n- **timescale**: PostgreSQL with TimescaleDB, in a container c³ starts beside the broker.\n- **mongoc**: MongoDB, in a container c³ starts beside the broker - the same one as a mongoc current state's, in databases of its own.": "Wo der Broker jeden Wert speichert, den ein Attribut hatte - die temporale API (TRoE, `/temporal/entities`). **keine**: kein Verlauf.\n\n- **corDB**: coraines eigene, neben dem aktuellen Zustand.\n- **timescale**: PostgreSQL mit TimescaleDB, in einem Container, den c³ neben dem Broker startet.\n- **mongoc**: MongoDB, in einem Container, den c³ neben dem Broker startet - derselbe wie der eines mongoc-Zustands, in eigenen Datenbanken.",
-  "The mongo-c driver v2 is not installed here: this build would stop. Untick MongoDB, or install it.": "Der mongo-c-Treiber v2 ist hier nicht installiert: dieser Build würde abbrechen. Entferne den Haken bei MongoDB oder installiere ihn."
+  "The mongo-c driver v2 is not installed here: this build would stop. Untick MongoDB, or install it.": "Der mongo-c-Treiber v2 ist hier nicht installiert: dieser Build würde abbrechen. Entferne den Haken bei MongoDB oder installiere ihn.",
+  "{mode} builds one HTTP server - tick the other to swap": "{mode} baut einen einzigen HTTP-Server - den anderen anhaken, um zu tauschen",
+  "{mode} builds one HTTP server: ticking it unticks {server}.": "{mode} baut einen einzigen HTTP-Server: ihn anzuhaken entfernt den Haken bei {server}.",
+  "Not with both HTTP servers: the training runs one, the other would be built untrained. Untick one under HTTP server for this.": "Nicht mit beiden HTTP-Servern: das Training nutzt einen, der andere würde ohne Training gebaut. Dafür einen unter HTTP-Server abwählen.",
+  "not with both servers": "nicht mit beiden Servern"
 }

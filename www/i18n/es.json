@@ -1743,5 +1743,9 @@
   "on this machine, started outside c³": "en esta máquina, arrancado fuera de c³",
   "{url} did not stop within 60 s": "{url} no se detuvo en 60 s",
   "Where the broker keeps every value an attribute has had - the temporal API (TRoE, `/temporal/entities`). **none**: no history.\n\n- **corDB**: coraine's own, beside the current state.\n- **timescale**: PostgreSQL with TimescaleDB, in a container c³ starts beside the broker.\n- **mongoc**: MongoDB, in a container c³ starts beside the broker - the same one as a mongoc current state's, in databases of its own.": "Donde el broker guarda cada valor que ha tenido un atributo - la API temporal (TRoE, `/temporal/entities`). **ninguno**: sin historial.\n\n- **corDB**: la propia de coraine, junto al estado actual.\n- **timescale**: PostgreSQL con TimescaleDB, en un contenedor que c³ arranca junto al broker.\n- **mongoc**: MongoDB, en un contenedor que c³ arranca junto al broker - el mismo que el de un estado actual mongoc, en bases de datos propias.",
-  "The mongo-c driver v2 is not installed here: this build would stop. Untick MongoDB, or install it.": "El driver mongo-c v2 no está instalado aquí: esta compilación se detendría. Desmarca MongoDB, o instálalo."
+  "The mongo-c driver v2 is not installed here: this build would stop. Untick MongoDB, or install it.": "El driver mongo-c v2 no está instalado aquí: esta compilación se detendría. Desmarca MongoDB, o instálalo.",
+  "{mode} builds one HTTP server - tick the other to swap": "{mode} compila un solo servidor HTTP - marque el otro para cambiarlo",
+  "{mode} builds one HTTP server: ticking it unticks {server}.": "{mode} compila un solo servidor HTTP: marcarlo desmarca {server}.",
+  "Not with both HTTP servers: the training runs one, the other would be built untrained. Untick one under HTTP server for this.": "No con ambos servidores HTTP: el entrenamiento usa uno, el otro se compilaría sin entrenar. Desmarque uno en Servidor HTTP para esto.",
+  "not with both servers": "no con ambos servidores"
 }
