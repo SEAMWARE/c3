@@ -83,7 +83,8 @@ off a running deployment.</p>
 <pre>coraine --dbValueIndexes https://example.org/ontology/speed ...       <span class="c"># the current state - corDB, MongoDB</span>
 coraine --dbValueIndexes '[{"attribute": "https://example.org/ontology/speed",
                            "type": "https://example.org/ontology/Vehicle"}]'   <span class="c"># narrowed to a type, or a tenant</span>
-coraine --troe timescale --troeValueIndexes https://example.org/ontology/speed ...  <span class="c"># the history</span></pre>
+coraine --troe timescale --troeValueIndexes https://example.org/ontology/speed ...  <span class="c"># the history</span>
+coraine --troe mongoc --troeValueIndexes https://example.org/ontology/speed ...     <span class="c"># the history in MongoDB (coraine after 0.8.0) - no type</span></pre>
 <p><b>The names are expanded</b> - the IRIs your clients' @context gives them. The option has no @context to
 expand a short name with, so <code>speed</code> alone is an error, and the broker does not start (it names the core
 @context's IRI, <code>https://uri.etsi.org/ngsi-ld/default-context/speed</code>, the one to use when the clients
@@ -99,8 +100,10 @@ and reads every entity.</p>
   waiting - and 1.1-2.1&nbsp;s on MongoDB. Choose them when you deploy.
 </div>
 
-<p>The history also finds an index made by hand in <code>psql</code> - a partial index on
-<code>v_number</code> or <code>v_text</code> of one attribute - and uses it within a minute. The
+<p>A declaration of the history in MongoDB takes no entity type - a history document holds none - and one with
+<code>"type"</code> is refused (409). The TimescaleDB history also finds an index made by hand in <code>psql</code> - a
+partial index on <code>v_number</code> or <code>v_text</code> of one attribute, with one on its array rows for an
+<code>==</code> - and uses it within a minute. The
 <a href="#docs/database-indexes">Database indexes</a> guide has what each store keeps, and how to see what a
 query uses.</p>
 

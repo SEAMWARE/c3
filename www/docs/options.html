@@ -37,7 +37,7 @@ and its options are also documented with the plugin. An option of a plugin that 
 <table class="gtable">
   <tr><th>Part</th><th>Options</th></tr>
   <tr><td colspan="2"><b>The broker</b></td></tr>
-  <tr><td><a href="#docs/options" data-scroll="program">The program</a></td><td>11</td></tr>
+  <tr><td><a href="#docs/options" data-scroll="program">The program</a></td><td>16</td></tr>
   <tr><td><a href="#docs/options" data-scroll="listening">Listening</a></td><td>15</td></tr>
   <tr><td><a href="#docs/options" data-scroll="limits">Limits and memory</a></td><td>7</td></tr>
   <tr><td><a href="#docs/options" data-scroll="http-server">The HTTP server</a></td><td>1</td></tr>
@@ -45,20 +45,22 @@ and its options are also documented with the plugin. An option of a plugin that 
   <tr><td><a href="#docs/options" data-scroll="mhd">libmicrohttpd HTTP server (the default build)</a></td><td>1</td></tr>
   <tr><td><a href="#docs/options" data-scroll="contexts">@contexts</a></td><td>2</td></tr>
   <tr><td><a href="#docs/options" data-scroll="notifications">Subscriptions and notifications</a></td><td>3</td></tr>
+  <tr><td><a href="#docs/options" data-scroll="service-execution">Service Execution</a></td><td>2</td></tr>
   <tr><td><a href="#docs/options" data-scroll="distributed-ops">Distributed operations</a></td><td>6</td></tr>
   <tr><td><a href="#docs/options" data-scroll="ha">High availability</a></td><td>1</td></tr>
   <tr><td><a href="#docs/options" data-scroll="bridge-options">Bridges</a></td><td>5</td></tr>
-  <tr><td><a href="#docs/options" data-scroll="stores">The database and the history - choosing the plugins</a></td><td>4</td></tr>
+  <tr><td><a href="#docs/options" data-scroll="stores">The database and the history - choosing the plugins</a></td><td>5</td></tr>
   <tr><td><a href="#docs/options" data-scroll="auth-plugin">Choosing the auth plugin</a></td><td>1</td></tr>
   <tr><td colspan="2"><b>The plugins</b></td></tr>
   <tr><td><a href="#docs/options" data-scroll="mongoc">mongoc</a> - <code>--database mongoc</code> (the default)</td><td>9</td></tr>
   <tr><td><a href="#docs/options" data-scroll="cordb">corDB</a> - <code>--database corDB</code> (ramDB: two of them)</td><td>8</td></tr>
   <tr><td><a href="#docs/options" data-scroll="timescale">timescale</a> - <code>--troe timescale</code></td><td>12</td></tr>
+  <tr><td><a href="#docs/options" data-scroll="mongoc-troe">mongoc-troe</a> - <code>--troe mongoc</code> (coraine after 0.8.0)</td><td>11</td></tr>
   <tr><td><a href="#docs/options" data-scroll="oidc">oidc</a> - <code>--auth oidc</code></td><td>13</td></tr>
   <tr><td><a href="#docs/options" data-scroll="fdsc">fdsc</a> - <code>--auth fdsc</code></td><td>13</td></tr>
   <tr><td colspan="2"><b>The programs beside the broker</b></td></tr>
   <tr><td><a href="#docs/options" data-scroll="coraine-import">coraine-import</a></td><td>17 (9 of them mongoc's)</td></tr>
-  <tr><td><a href="#docs/options" data-scroll="coraine-build">coraine-build</a></td><td>14</td></tr>
+  <tr><td><a href="#docs/options" data-scroll="coraine-build">coraine-build</a></td><td>18</td></tr>
 </table>
 <p>Each plugin's entries are also in the plugin's own doc, copied from coraine's <code>doc/options.md</code> by
 <code>tools/pluginOptions.sh</code> - an entry is changed there, and CI fails while a copy differs: mongoc's <a
@@ -66,6 +68,8 @@ href="https://github.com/SEAMWARE/coraine/blob/main/src/plugins/currentState/mon
 rel="noopener">README</a>, corDB's <a href="https://github.com/SEAMWARE-cor/corDB/blob/main/README.md#options"
 target="_blank" rel="noopener">README</a> (written, not checked - another repository), timescale's <a
 href="https://github.com/SEAMWARE/coraine/blob/main/src/plugins/temporal/timescale/README.md" target="_blank"
+rel="noopener">README</a>, mongoc-troe's <a
+href="https://github.com/SEAMWARE/coraine/blob/main/src/plugins/temporal/mongoc/README.md" target="_blank"
 rel="noopener">README</a>, oidc's and fdsc's in <a href="#docs/authorization/oidc-options">Authorization - oidc</a> and
 <a href="#docs/authorization/fdsc-options">Authorization - fdsc</a>.</p>
 
@@ -117,14 +121,20 @@ plugins named on the same command line add their options.</p>
   <tr><th>Values</th><td>a switch</td></tr>
   <tr><th>Plugin</th><td>core</td></tr>
 </table>
-<p>Prints five lines and exits with 0: the program and its version; <code>features:</code> with every compile-time
+<p>Prints six lines and exits with 0: the program and its version; <code>features:</code> with every compile-time
 feature of this binary as <code>NAME=1</code> (in the build) or <code>NAME=0</code> (left out); <code>httpServer:</code>
 with the HTTP server it would run with the options and environment given (<code>mhd</code> - libmicrohttpd, or
 <code>builtin</code> - corHttp; <a href="#docs/options" data-scroll="httpServer">--httpServer</a>) and
-<code>httpServers:</code> with the ones it is built with; and <code>optimize:</code> with what its defaults spend RAM on
-(<code>speed</code> or <code>size</code>, <code>COR_OPTIMIZE</code>). It is answered before any plugin is loaded and
-before the other options are read - <code>--httpServer</code> and <code>CORAINE_HTTPSERVER</code> alone are looked at -
-so it works on an installation with a broken or missing plugin directory, and nothing else on the command line is
+<code>httpServers:</code> with the ones it is built with; <code>optimize:</code> with what its defaults spend RAM on
+(<code>speed</code> or <code>size</code>, <code>COR_OPTIMIZE</code>); and <code>plugins:</code> with the plugins it would
+find and take, per kind, as its options name them, comma-separated - <code>db=</code> (<code>--database</code>),
+<code>troe=</code> (<code>--troe</code>; <code>corDB</code> when <code>corDB.so</code> is there and the build has its
+history), <code>api=</code>, <code>auth=</code>, <code>bridges=</code>, <code>transports=</code>; a kind with none is its
+name and <code>=</code>, and a store the broker is built without is not listed. The plugin directory is the one a start
+uses: <code>SEAMWARE_PLUGIN_DIR</code>, else <code>/opt/seamware/plugins</code>. A running broker says the same in
+<code>GET /build</code>'s <code>plugins.found</code>. It is answered before any plugin is loaded and before the other
+options are read - <code>--httpServer</code> and <code>CORAINE_HTTPSERVER</code> alone are looked at, and the plugin
+directory is only listed - so it works on an installation with a broken or missing plugin directory, and nothing else on the command line is
 checked.</p>
 <p>It is read from the command line only: <code>CORAINE_VERSION</code> is listed by <code>-U</code>, and setting it
 does nothing - the broker starts.</p>
@@ -133,7 +143,8 @@ does nothing - the broker starts.</p>
 <span class="c"># features: SUBSCRIPTIONS=1 REGISTRATIONS=1 GEOQ=1 ... ICU_COLLATION=0 ...</span>
 <span class="c"># httpServer: mhd</span>
 <span class="c"># httpServers: mhd</span>
-<span class="c"># optimize: speed</span></pre>
+<span class="c"># optimize: speed</span>
+<span class="c"># plugins: db=corDB,mongoc,ramDB troe=corDB,mongoc,none,ramDB,timescale api=admin auth=fdsc,oidc bridges=cep,loopback,modbus,mqtt transports=ws</span></pre>
 
 <h3 id="verbose"><code>--verbose</code></h3>
 <table class="g-opts">
@@ -220,6 +231,22 @@ has the whole picture.</p>
 <pre>coraine --daemon --logTo file --logDir ~/coraine-log --database corDB --dbDir ~/coraine-db
 grep -- '--daemon: detached' ~/coraine-log/coraine.log      <span class="c"># the pid</span></pre>
 
+<h3 id="logLines"><code>--logLines</code></h3>
+<table class="g-opts">
+  <tr><th>Short · variable · type</th><td><code>-logLines</code> · <code>CORAINE_LOGLINES</code> · Int</td></tr>
+  <tr><th>Default</th><td><code>256</code> (KiB)</td></tr>
+  <tr><th>Values</th><td>0-65536; build: <code>COR_FEATURE_LOG_LINES</code></td></tr>
+  <tr><th>Plugin</th><td>core</td></tr>
+</table>
+<p>How much of the recent log the broker keeps in memory, in KiB, for <code>GET /admin/log/lines</code> (the
+<code>admin</code> API plugin, <a href="#docs/administration/admin">Administration</a>) - whatever <code>--logTo</code> is,
+so the log can be read through the API from a container or under systemd, where it goes to stdout. Each line is kept
+with its UTC time first; when the space is full, the oldest lines go. <code>0</code>: none kept, and
+<code>/admin/log/lines</code> answers 409. The lines kept are the ones logged - <code>/admin/log</code> turns info,
+verbose and trace levels on and off.</p>
+<pre>coraine -db corDB --apiPlugins admin --logLines 1024     <span class="c"># the last MiB of the log</span>
+curl 'localhost:1026/admin/log/lines?types=EW&amp;lines=20'  <span class="c"># the last 20 errors and warnings</span></pre>
+
 <h3 id="logTo"><code>--logTo</code></h3>
 <table class="g-opts">
   <tr><th>Short · variable · type</th><td><code>-logTo</code> · <code>CORAINE_LOGTO</code> · String</td></tr>
@@ -232,8 +259,8 @@ journal show; <code>file</code> - the file <code>&lt;logDir&gt;/coraine.log</cod
 <code>both</code> - each line in the file and on stdout. Any other value is refused at start, exit code 1:
 <code>coraine: --logTo 'syslog' is none of stdout, file, both</code>. With <code>--daemon</code> only
 <code>file</code> is accepted.</p>
-<p>The file is not reopened while the broker runs (no SIGHUP handler); it is written in append mode, so logrotate's
-<code>copytruncate</code> rotates it.</p>
+<p>The broker reopens the file only for its own trim (<code>--logTrimAt</code>) - there is no SIGHUP handler; it is
+written in append mode, so logrotate's <code>copytruncate</code> rotates it.</p>
 <pre>coraine -db corDB --logTo both --logDir .      <span class="c"># the log on the terminal and in ./coraine.log</span></pre>
 
 <h3 id="logDir"><code>--logDir</code></h3>
@@ -251,6 +278,58 @@ is renamed <code>coraine.log.old</code> (an earlier <code>.old</code> is replace
 file is created <code>0664</code> minus the umask (<code>-rw-r--r--</code> under umask 022).</p>
 <pre>sudo install -d -o coraine -g coraine -m 0755 /var/log/coraine
 coraine -db corDB --logTo file      <span class="c"># the log in /var/log/coraine/coraine.log</span></pre>
+
+<h3 id="logTrimAt"><code>--logTrimAt</code></h3>
+<table class="g-opts">
+  <tr><th>Short · variable · type</th><td><code>-logTrimAt</code> · <code>CORAINE_LOGTRIMAT</code> · Int</td></tr>
+  <tr><th>Default</th><td><code>90</code> (%)</td></tr>
+  <tr><th>Values</th><td>0-100; needs <code>--logTo file</code> or <code>both</code> (a file to trim); build: <code>COR_FEATURE_LOG_TRIM</code></td></tr>
+  <tr><th>Plugin</th><td>core</td></tr>
+</table>
+<p>How full the log file's disk may get, in percent, before the broker trims the log file: the oldest lines of least
+importance are dropped (traces first, then verbose, FIXME, info and warnings; never errors, nor the newest
+<code>--logTrimKeep</code> lines), repeated warnings and errors merged into one line, and what goes kept gzipped beside the
+log (<code>--logTrimKeepFor</code>). The percentage is <code>df</code>'s <code>Use%</code> - the blocks a filesystem reserves
+for root are not counted as free. A thread looks at the disk once a second. <code>0</code>: never for the disk - only on
+request, <code>POST /admin/log/trim</code>. What changes it on a running broker (<code>PUT /admin/log?trimAt=</code>): <a
+href="#docs/administration/log-trim">The log file kept in bounds</a>.</p>
+<pre>coraine --logTo file --logTrimAt 95     <span class="c"># trimmed when the disk is 95 % full</span></pre>
+
+<h3 id="logTrimTo"><code>--logTrimTo</code></h3>
+<table class="g-opts">
+  <tr><th>Short · variable · type</th><td><code>-logTrimTo</code> · <code>CORAINE_LOGTRIMTO</code> · Int</td></tr>
+  <tr><th>Default</th><td><code>85</code> (%)</td></tr>
+  <tr><th>Values</th><td>1-99, under <code>--logTrimAt</code>; build: <code>COR_FEATURE_LOG_TRIM</code></td></tr>
+  <tr><th>Plugin</th><td>core</td></tr>
+</table>
+<p>How far a trim for the disk goes: until the disk is under this percent full, or the log at half its size,
+whichever comes first (a trim on request: half its size). One not under <code>--logTrimAt</code> (with
+<code>--logTrimAt</code> over 0) stops the start, exit code 1: <code>X: ... main: --logTrimTo 60: must be under --logTrimAt
+50</code>.</p>
+<pre>coraine --logTo file --logTrimAt 95 --logTrimTo 80</pre>
+
+<h3 id="logTrimKeep"><code>--logTrimKeep</code></h3>
+<table class="g-opts">
+  <tr><th>Short · variable · type</th><td><code>-logTrimKeep</code> · <code>CORAINE_LOGTRIMKEEP</code> · Int</td></tr>
+  <tr><th>Default</th><td><code>10000</code> (lines)</td></tr>
+  <tr><th>Values</th><td>0-10000000; build: <code>COR_FEATURE_LOG_TRIM</code></td></tr>
+  <tr><th>Plugin</th><td>core</td></tr>
+</table>
+<p>The newest lines of the log file a trim always keeps, whatever their type - the recent past stays readable as it
+was written.</p>
+<pre>coraine --logTo file --logTrimKeep 100000</pre>
+
+<h3 id="logTrimKeepFor"><code>--logTrimKeepFor</code></h3>
+<table class="g-opts">
+  <tr><th>Short · variable · type</th><td><code>-logTrimKeepFor</code> · <code>CORAINE_LOGTRIMKEEPFOR</code> · Int</td></tr>
+  <tr><th>Default</th><td><code>86400</code> (seconds - a day)</td></tr>
+  <tr><th>Values</th><td>0-2592000; build: <code>COR_FEATURE_LOG_TRIM</code></td></tr>
+  <tr><th>Plugin</th><td>core</td></tr>
+</table>
+<p>How long the lines a trim drops are kept, gzipped, as <code>&lt;logDir&gt;/coraine.log.trimmed-&lt;UTC
+time&gt;.gz</code> - listed and fetched through <code>GET /admin/log/trimmed</code>, deleted with <code>DELETE
+/admin/log/trimmed/{name}</code> or when this time has passed. <code>0</code>: nothing is kept.</p>
+<pre>coraine --logTo file --logTrimKeepFor 604800    <span class="c"># a week</span></pre>
 
 <h3 id="pretty-print"><code>--pretty-print</code></h3>
 <table class="g-opts">
@@ -887,6 +966,35 @@ counting a restart loses - the shutdown does not write them.</p>
 <pre>coraine --database corDB --subStatsFlushInterval 10</pre>
 
 <!-- ======================================================================= -->
+<h2 id="service-execution">Service Execution</h2>
+<p>How long ended Service Executions are kept - whichever limit is reached first. Only top-level executions count: a
+child of a combined or grouped execution goes with its parent, never before it.</p>
+
+<h3 id="executionRetention"><code>--executionRetention</code></h3>
+<table class="g-opts">
+  <tr><th>Short · variable · type</th><td><code>-executionRetention</code> · <code>CORAINE_EXECUTIONRETENTION</code> · Int</td></tr>
+  <tr><th>Default</th><td><code>3600</code></td></tr>
+  <tr><th>Values</th><td>1-2592000 (seconds)</td></tr>
+  <tr><th>Plugin</th><td>core</td></tr>
+</table>
+<p>An ended execution is deleted this long after it ended, a combined or grouped one with its children. Checked every
+5 seconds. A running execution is never deleted - it fails at its registration's <code>executionTimeout</code>.</p>
+<pre>coraine --database corDB --executionRetention 600</pre>
+
+<h3 id="executionMaxEnded"><code>--executionMaxEnded</code></h3>
+<table class="g-opts">
+  <tr><th>Short · variable · type</th><td><code>-executionMaxEnded</code> · <code>CORAINE_EXECUTIONMAXENDED</code> · Int</td></tr>
+  <tr><th>Default</th><td><code>1000</code></td></tr>
+  <tr><th>Values</th><td>0-10000000</td></tr>
+  <tr><th>Plugin</th><td>core</td></tr>
+</table>
+<p>At most this many ended executions are kept per tenant: when one more ends, the one that ended first is deleted
+(with its children). A broker restarted with a lower number cuts the store down to it at its first check, 5 seconds after
+the start. <code>0</code>: no cap - only <code>--executionRetention</code>. Every execution is a document of the
+database: a broker that runs thousands a second keeps its store - and its memory, with corDB - in check with this.</p>
+<pre>coraine --database corDB --executionMaxEnded 10000</pre>
+
+<!-- ======================================================================= -->
 <h2 id="distributed-ops">Distributed operations</h2>
 <p>Forwarding to the Context Sources registered with <code>POST /ngsi-ld/v1/csourceRegistrations</code>: whether it
 happens, how long a source is waited for, how the broker names itself to other brokers, how the parts of an entity
@@ -1165,8 +1273,8 @@ href="#docs/plugin-architecture/where">Plugin architecture</a>.</p>
 <h3 id="database"><code>--database</code></h3>
 <table class="g-opts">
   <tr><th>Short · variable · type</th><td><code>-db</code> · <code>CORAINE_DATABASE</code> · String</td></tr>
-  <tr><th>Default</th><td><code>mongoc</code></td></tr>
-  <tr><th>Values</th><td><code>mongoc</code>, <code>corDB</code>, <code>ramDB</code> (the plugins installed in <code>&lt;plugin dir&gt;/db/currentState/</code>), or a path to a <code>.so</code></td></tr>
+  <tr><th>Default</th><td><code>mongoc</code>; <code>corDB</code> in a broker built without mongoc</td></tr>
+  <tr><th>Values</th><td><code>mongoc</code>, <code>corDB</code>, <code>ramDB</code> (the plugins installed in <code>&lt;plugin dir&gt;/db/currentState/</code> that the broker is built with), or a path to a <code>.so</code></td></tr>
   <tr><th>Plugin</th><td>core</td></tr>
 </table>
 <p>The current-state store. A short name is resolved to <code>&lt;plugin
@@ -1175,7 +1283,8 @@ dir&gt;/db/currentState/&lt;name&gt;.so</code>; the plugin dir is <code>/opt/sea
 plugin itself. <code>coraine -u</code> lists the short names it finds in the plugin dir.</p>
 <ul>
   <li><code>mongoc</code> - MongoDB (<a href="#docs/options" data-scroll="mongoc">Plugin: mongoc</a>). The default, so
-a broker started without the option needs a MongoDB server.</li>
+a broker started without the option needs a MongoDB server - unless it is built without mongoc (<code>MONGOC=OFF</code>):
+its default is then <code>corDB</code>.</li>
   <li><code>corDB</code> - the store in the broker's own memory, in RAM or also on disk with <code>--dbDir</code> (<a
 href="#docs/options" data-scroll="cordb">Plugin: corDB</a>).</li>
   <li><code>ramDB</code> - corDB built without the disk: a restart starts empty (<a
@@ -1184,6 +1293,11 @@ href="#docs/installation/ramdb">ramDB</a>).</li>
 <p>A plugin that is not there stops the start, with the usage after the error:</p>
 <pre>$ coraine --database bogus
 DB plugin 'bogus' (/opt/seamware/plugins/db/currentState/bogus.so): not found</pre>
+<p>So does a store the broker is built without, whatever <code>.so</code> of that name the plugin directory holds (one
+left by another build), and <code>-u</code> does not offer it - corDB and ramDB in a broker built with
+<code>CORDB=OFF</code>, mongoc with <code>MONGOC=OFF</code>:</p>
+<pre>$ coraine --database corDB
+DB plugin 'corDB': this broker was built without corDB (COR_FEATURE_CORDB) - corDB and ramDB are its; --database mongoc</pre>
 <p>An option of another plugin is an unknown option: <code>coraine --database ramDB --dbDir /x</code> answers
 <code>coraine: unrecognized option: --dbDir</code>.</p>
 <pre>coraine --database corDB                      <span class="c"># in RAM, no external service</span>
@@ -1193,7 +1307,7 @@ coraine --database corDB --dbDir /var/lib/coraine</pre>
 <table class="g-opts">
   <tr><th>Short · variable · type</th><td><code>-troe</code> · <code>CORAINE_TROE</code> · String</td></tr>
   <tr><th>Default</th><td><code>none</code></td></tr>
-  <tr><th>Values</th><td><code>none</code>, <code>timescale</code>, <code>corDB</code>, <code>ramDB</code>, or a path to a <code>.so</code></td></tr>
+  <tr><th>Values</th><td><code>none</code>, <code>timescale</code>, <code>mongoc</code> (coraine after 0.8.0), <code>corDB</code>, <code>ramDB</code>, or a path to a <code>.so</code></td></tr>
   <tr><th>Plugin</th><td>core</td></tr>
 </table>
 <p>The temporal history (TRoE - Temporal Representation of Entities): what the Temporal API
@@ -1203,18 +1317,24 @@ dir&gt;/troe/temporal/&lt;name&gt;.so</code>; <code>corDB</code> is the exceptio
   <li><code>none</code> - no history. The temporal API has nothing to answer from.</li>
   <li><code>timescale</code> - PostgreSQL, with TimescaleDB when the extension is there, a database per tenant (<a
 href="#docs/options" data-scroll="timescale">Plugin: timescale</a>). Works with any <code>--database</code>.</li>
+  <li><code>mongoc</code> - MongoDB, the attribute instances in a time-series collection, a database per tenant (<a
+href="#docs/options" data-scroll="mongoc-troe">Plugin: mongoc-troe</a>; coraine after 0.8.0). Works with any
+<code>--database</code>; with <code>--database mongoc</code> it can be the same server, in databases of its own
+(<code>--troeName</code>).</li>
   <li><p><code>corDB</code> - the history inside the corDB store: the same lock, the same log, on disk with
 <code>--dbDir</code>. It is not a plugin file of its own: it is the current-state plugin's, so it needs
 <code>--database corDB</code>. With another store the start is refused:</p>
 <pre>$ coraine --database ramDB --troe corDB
 TRoE 'corDB' keeps the history inside the corDB store - it needs --database corDB (not 'ramDB')</pre></li>
   <li><code>ramDB</code> - a ring of the latest 256 TRoE events in RAM, read through <code>GET
-/admin/troe/dump</code>; a test instrument, not a history the Temporal API serves.</li>
+/admin/troe/dump</code>; a test instrument, not a history the Temporal API serves. The corDB repository builds it: a
+broker built without corDB (<code>CORDB=OFF</code>) refuses it, and has no <code>--troe corDB</code> either.</li>
 </ul>
 <p>A plugin that is not there stops the start: <code>TRoE plugin 'bogus'
 (/opt/seamware/plugins/troe/temporal/bogus.so): not found</code>.</p>
 <pre>coraine --database corDB --troe corDB --dbDir /var/lib/coraine   <span class="c"># one process, state + history on disk</span>
-coraine --database corDB --troe timescale --troeHost pg</pre>
+coraine --database corDB --troe timescale --troeHost pg
+coraine --troe mongoc --troeHost mongo --dbHost mongo           <span class="c"># state and history on one MongoDB</span></pre>
 
 <h3 id="troeSync"><code>--troeSync</code></h3>
 <table class="g-opts">
@@ -1227,8 +1347,8 @@ coraine --database corDB --troe timescale --troeHost pg</pre>
 carry the cost, and a temporal read sent right after the response may not see the write yet. With
 <code>--troeSync</code> the history is handed over before the response, once the service routine is done, so a
 temporal read that follows the response sees it. The response still does not wait for the database to commit: with
-<code>timescale</code> the rows are queued for the writers, and a temporal read of the tenant waits for every row
-queued before it.</p>
+<code>timescale</code> and <code>mongoc</code> the history is queued for the writers, and a temporal read of the tenant
+waits for everything queued before it.</p>
 <p>It changes nothing with <code>--troe corDB</code> (the store records the history at the write itself, under its
 lock) or <code>--troe none</code>. Cost with <code>timescale</code>: 1-6 % fewer writes a second (<a
 href="#docs/performance/history">Performance</a>).</p>
@@ -1249,6 +1369,26 @@ capture is done, and the Snapshot's <code>snapshotStatus</code> is final (<code>
 <code>"snapshotStatus": "preparing"</code> until the capture is done, and the SnapshotNotification is sent from that
 thread. The <code>201</code> has no body either way. Any <code>--database</code>.</p>
 <pre>coraine --database corDB --asyncSnapshot</pre>
+
+<h3 id="reservedTenants"><code>--reservedTenants</code></h3>
+<table class="g-opts">
+  <tr><th>Short · variable · type</th><td><code>-reservedTenants</code> · <code>CORAINE_RESERVEDTENANTS</code> · String</td></tr>
+  <tr><th>Default</th><td>none</td></tr>
+  <tr><th>Values</th><td>a comma-separated list of tenant names, at most 8</td></tr>
+  <tr><th>Plugin</th><td>core</td></tr>
+</table>
+<p>Tenants kept apart from the data: corCep's rules tenant (<code>cep</code>) is one. A reserved tenant is reached as any
+other - <code>NGSILD-Tenant: &lt;name&gt;</code>, the broker's access control - but its data is in a database of its own,
+which no ordinary tenant's can be: mongoc's <code>&lt;--dbName&gt;_r-&lt;name&gt;</code> (an ordinary tenant's is
+<code>&lt;--dbName&gt;-&lt;name&gt;</code>), corDB's directory <code>_r-&lt;name&gt;</code> under <code>--dbDir</code>.
+<code>GET /admin/tenants</code> does not list it, and its data never shows in an ordinary tenant's queries,
+<code>/types</code> or <code>/attributes</code>.</p>
+<p>The names are reserved before the store loads, and a reserved tenant's database found at start reserves its name by
+itself: a restart without the option keeps it apart. Ordinary data always wins, and the broker always starts: a name with
+an ordinary tenant's data already in the store is not reserved and stays an ordinary tenant, with a warning
+(<code>corDB: 'home' is not reserved - '&lt;dbDir&gt;/home' holds an ordinary tenant's data under the name; move it, or
+reserve another name</code>). Nothing is deleted.</p>
+<pre>coraine --database corDB --dbDir /var/lib/coraine/db --reservedTenants cep</pre>
 
 <!-- ======================================================================= -->
 <h2 id="auth-plugin">Choosing the auth plugin</h2>
@@ -1775,10 +1915,12 @@ href="#docs/database-indexes/postgresql-timescaledb-the-temporal-history">The in
   <tr><th>Plugin</th><td>timescale</td></tr>
 </table>
 <p>The attributes whose <code>q</code> value terms an index of the history serves, for temporal queries. Each
-declaration is two partial indexes of <code>troe_attrs</code> (<code>cor_n_&lt;id&gt;</code> on <code>v_number</code>,
-<code>cor_t_&lt;id&gt;</code> on <code>v_text</code>, where <code>attr_name</code> is the attribute, and the type when
-one is declared), in the database of every tenant it covers, applied when a tenant's history is opened; an index
-<code>cor_n_*</code> / <code>cor_t_*</code> that no declaration names is dropped then. Each costs the writes of its
+declaration is three partial indexes of <code>troe_attrs</code> (<code>cor_n_&lt;id&gt;</code> on <code>v_number</code>,
+<code>cor_t_&lt;id&gt;</code> on <code>v_text</code>, and <code>cor_a_&lt;id&gt;</code> on <code>entity_id</code> for the
+rows whose value is an array, since an array matches <code>==</code> by an element - the third one coraine after 0.8.0;
+each <code>WHERE attr_name</code> is the attribute, and the type when one is declared), in the database of every tenant
+it covers, applied when a tenant's history is opened; an index <code>cor_n_*</code> / <code>cor_t_*</code> /
+<code>cor_a_*</code> that no declaration names is dropped then. Each costs the writes of its
 attribute's history. The format and the rules are those of <code>--dbValueIndexes</code>; a short name stops the
 start: <code>timescale: --troeValueIndexes: 'speed' is not an IRI - ...</code>. Needs
 <code>COR_FEATURE_DB_INDEXES</code> (on by default). <code>/admin/troeIndexes</code>, and indexes made in the
@@ -1798,6 +1940,196 @@ history)</a>.</p>
 &lt;...?offsetN=&lt;cap&gt;&gt;; rel="intervalafter"</code> header for the next - as corDB's option of the same name.
 The default is a safety bound, not a page size.</p>
 <pre>coraine --database corDB --troe timescale --troeInstanceCap 1000</pre>
+
+<!-- ======================================================================= -->
+<h2 id="mongoc-troe">Plugin: mongoc-troe</h2>
+<p>Loaded by <code>--troe mongoc</code>. coraine after 0.8.0.</p>
+<p>The temporal history in MongoDB, through the MongoDB C driver (libmongoc v2) - <code>troe/temporal/mongoc.so</code>,
+not the current-state plugin of the same name. A database per tenant: <code>&lt;--troeName&gt;</code> for the default
+tenant, <code>&lt;--troeName&gt;-&lt;tenant&gt;</code> for each other one (every run of characters outside
+<code>a-z0-9</code> in the tenant's name becomes one <code>_</code>, as timescale's - a snapshot's history is
+<code>&lt;--troeName&gt;-snap_&lt;n&gt;</code>), created the first time it is used. In each:</p>
+<ul>
+  <li><code>attrs</code> - a time-series collection, one document per attribute instance: time field <code>t</code> (the
+  instance's observedAt, else its modifiedAt), meta field <code>{e, a}</code> (entity id, attribute name) - one series per
+  attribute of an entity - granularity <code>minutes</code>; index <code>e_a_t</code> on <code>meta.e</code>,
+  <code>meta.a</code>, <code>t</code>. The value is kept by its kind: a number in <code>vn</code>, a string in
+  <code>vs</code>, anything else in <code>v</code>, an array also marked <code>va: true</code>. MongoDB refuses to index a
+  field of a time-series collection that holds an array, and once such an index is there it refuses every array written
+  to that field; <code>vn</code> and <code>vs</code> never hold one, so they can be indexed (<code>--troeValueIndexes</code>).
+  An index made in the database on a field that may hold an array (<code>v</code>, a sub-attribute's) is reported in the
+  log when a tenant's history is opened.</li>
+  <li><code>entities</code> - one document per entity event (created, replaced, deleted) with the entity's types; index
+  <code>e_at</code>.</li>
+</ul>
+<p>A request's history goes to the tenant's writer threads (<code>--troeWriters</code>) - after its response, or before it
+with <code>--troeSync</code>; neither waits for the write. A writer takes everything queued - up to 512 requests, 1 MiB -
+and writes it with one unordered <code>insertMany</code> per collection; a second one starts when none is writing, or when
+8 requests wait. The queue holds 8 MiB; past it a request waits for room. A temporal read and a Temporal API write wait
+for the history queued before them.</p>
+<p>The server down - not reached within 2 s, shutting down, or no primary: the history is held in memory, up to 8 MiB,
+and tried again (100 ms, twice as late each try, up to 5 s) until the server is back; past 8 MiB it is lost, and counted
+- the health port's <code>troe.history</code>, and the log at most every 10 s. With <code>--troeDownExit</code> the broker
+exits instead. A temporal read meanwhile is a <code>500</code>, after 2 s. A time-series collection takes no transaction:
+a batch cut off by the server going down in the middle of its insert is written again once the server is back, and its
+instances already in are there twice - written twice, never lost.</p>
+<p>MongoDB evaluates the entity, the attributes, the time window and the operation, and of <code>q</code> what one
+instance can tell: for each attribute of a term <code>==</code>, <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>,
+<code>&gt;=</code> (a number, a string; <code>==</code> of a boolean, a range, a list) or <code>~=</code>, it reads only
+the instances that may satisfy one - each term its own branch of an <code>$or</code>, so an index of the attribute's
+values serves it. <code>q</code> itself, the geo-query, the per-attribute pages (<code>lastN</code>, <code>firstN</code>,
+<code>offsetN</code>), the response's byte budget and a temporal aggregation are evaluated by the broker. Modifying an
+instance (<code>PATCH .../attrs/{attr}/{instanceId}</code>) writes it anew and deletes the old document after it; a
+failure in between leaves the instance twice, never lost.</p>
+<p>Works with any <code>--database</code>. Measured 2026-11-30 (MongoDB 8.2.12, one million instances, the two document
+models compared, not this plugin): the time-series collection takes 19 MiB of disk against 133-161 MiB for a plain
+collection of the same documents with its indexes (7x less), and is written 8x slower (11-12 k instances/s against 91
+k/s); reading a whole history the same (1.5 ms), <code>lastN</code> 2x slower (3.3 against 1.6 ms), a window of a type 4x
+slower (47 against 12 ms), with <code>q</code> faster (6.3 against 9.5 ms).</p>
+<p>Also documented in: <a href="#docs/installation/mongoc-history">MongoDB history</a> and <a
+href="#docs/installation/db-down">The history's database down</a> in Installation; its indexes in <a
+href="#docs/database-indexes" data-scroll="mongodb-history">Database indexes</a>.</p>
+
+<h3 id="mongoc-troe-troeHost"><code>--troeHost</code></h3>
+<table class="g-opts">
+  <tr><th>Short · variable · type</th><td><code>-troeHost</code> · <code>CORAINE_TROEHOST</code> · String</td></tr>
+  <tr><th>Default</th><td><code>localhost</code></td></tr>
+  <tr><th>Values</th><td>a host name or IP address</td></tr>
+  <tr><th>Plugin</th><td>mongoc-troe</td></tr>
+</table>
+<p>The MongoDB server's host. With <code>--troePort</code> it makes the URI <code>mongodb://&lt;troeHost&gt;:&lt;troePort&gt;</code>.
+Not used when <code>--troeURI</code> is given.</p>
+<pre>coraine --troe mongoc --troeHost mongo-history</pre>
+
+<h3 id="mongoc-troe-troePort"><code>--troePort</code></h3>
+<table class="g-opts">
+  <tr><th>Short · variable · type</th><td><code>-troePort</code> · <code>CORAINE_TROEPORT</code> · UShort</td></tr>
+  <tr><th>Default</th><td><code>27017</code></td></tr>
+  <tr><th>Values</th><td>1-65535</td></tr>
+  <tr><th>Plugin</th><td>mongoc-troe</td></tr>
+</table>
+<p>The MongoDB server's TCP port, MongoDB's own default. Not used when <code>--troeURI</code> is given.</p>
+
+<h3 id="mongoc-troe-troeUser"><code>--troeUser</code></h3>
+<table class="g-opts">
+  <tr><th>Short · variable · type</th><td><code>-troeUser</code> · <code>CORAINE_TROEUSER</code> · String</td></tr>
+  <tr><th>Default</th><td>no default - no user: the connection is not authenticated</td></tr>
+  <tr><th>Values</th><td>a MongoDB user name</td></tr>
+  <tr><th>Plugin</th><td>mongoc-troe</td></tr>
+</table>
+<p>The user the broker authenticates as, used only together with <code>--troePwd</code>: both given, the URI is
+<code>mongodb://&lt;troeUser&gt;:&lt;troePwd&gt;@&lt;troeHost&gt;:&lt;troePort&gt;</code>. Percent-encoded as
+<code>--dbUser</code> is: the broker passes it as it is. Not used when <code>--troeURI</code> is given.</p>
+
+<h3 id="mongoc-troe-troePwd"><code>--troePwd</code></h3>
+<table class="g-opts">
+  <tr><th>Short · variable · type</th><td><code>-troePwd</code> · <code>CORAINE_TROEPWD</code> · String</td></tr>
+  <tr><th>Default</th><td>no default - no password: <code>--troeUser</code> is ignored</td></tr>
+  <tr><th>Values</th><td>the password</td></tr>
+  <tr><th>Plugin</th><td>mongoc-troe</td></tr>
+</table>
+<p>The password of <code>--troeUser</code>, percent-encoded. A secret: <code>GET /admin/config</code> shows its value as
+<code>"***"</code>; given as <code>CORAINE_TROEPWD</code> it is not on the command line.</p>
+<pre>CORAINE_TROEUSER=coraine CORAINE_TROEPWD="$(cat /run/secrets/mongo)" coraine --troe mongoc --troeHost mongo</pre>
+
+<h3 id="mongoc-troe-troeURI"><code>--troeURI</code></h3>
+<table class="g-opts">
+  <tr><th>Short · variable · type</th><td><code>-troeURI</code> · <code>CORAINE_TROEURI</code> · String</td></tr>
+  <tr><th>Default</th><td>no default - the URI is built from <code>--troeHost</code>, <code>--troePort</code>, <code>--troeUser</code>, <code>--troePwd</code></td></tr>
+  <tr><th>Values</th><td>a MongoDB connection string (<code>mongodb://...</code>, <code>mongodb+srv://...</code>)</td></tr>
+  <tr><th>Plugin</th><td>mongoc-troe</td></tr>
+</table>
+<p>The whole connection string, passed to the driver as it is: several hosts, a replica set, TLS, an authentication
+database. Given, <code>--troeHost</code>, <code>--troePort</code>, <code>--troeUser</code> and <code>--troePwd</code> are not
+used; the database names still come from <code>--troeName</code>. A secret, as a URI may carry a password: <code>GET
+/admin/config</code> shows <code>"***"</code>.</p>
+<pre>coraine --troe mongoc --troeURI "mongodb+srv://coraine:pw@cluster0.example.net/"</pre>
+
+<h3 id="mongoc-troe-troeName"><code>--troeName</code></h3>
+<table class="g-opts">
+  <tr><th>Short · variable · type</th><td><code>-troeName</code> · <code>CORAINE_TROENAME</code> · String</td></tr>
+  <tr><th>Default</th><td><code>corh</code></td></tr>
+  <tr><th>Values</th><td>a MongoDB database name</td></tr>
+  <tr><th>Plugin</th><td>mongoc-troe</td></tr>
+</table>
+<p>The database of the default tenant's history, and the prefix of the others: tenant <code>t1</code> is in
+<code>corh-t1</code>. On the server of <code>--database mongoc</code> it must differ from <code>--dbName</code> (default
+<code>cor</code>). Every broker that writes the same history - the instances of a High Availability set - uses the same
+name.</p>
+
+<h3 id="mongoc-troe-troeConnectTimeout"><code>--troeConnectTimeout</code></h3>
+<table class="g-opts">
+  <tr><th>Short · variable · type</th><td><code>-troeConnectTimeout</code> · <code>CORAINE_TROECONNECTTIMEOUT</code> · Int</td></tr>
+  <tr><th>Default</th><td><code>30</code></td></tr>
+  <tr><th>Values</th><td>1-3600 (seconds)</td></tr>
+  <tr><th>Plugin</th><td>mongoc-troe</td></tr>
+</table>
+<p>How long a start waits for the server - it is tried every 2 s, the time a request waits for a server it cannot
+reach. Past it the broker does not start (exit code 1):</p>
+<pre>$ coraine --database corDB --troe mongoc --troePort 19999 --troeConnectTimeout 3
+W: ... troeMongocInit: mongoc TRoE: the history database cannot be reached - trying again every 2 s, for 3 s (--troeConnectTimeout)
+E: ... troeMongocInit: mongoc TRoE: failed to initialise the default-tenant database (3 s, --troeConnectTimeout) - mongodb://localhost:19999 cannot be reached: No suitable servers found: ...</pre>
+
+<h3 id="mongoc-troe-troeWriters"><code>--troeWriters</code></h3>
+<table class="g-opts">
+  <tr><th>Short · variable · type</th><td><code>-troeWriters</code> · <code>CORAINE_TROEWRITERS</code> · Int</td></tr>
+  <tr><th>Default</th><td><code>8</code></td></tr>
+  <tr><th>Values</th><td>0-64</td></tr>
+  <tr><th>Plugin</th><td>mongoc-troe</td></tr>
+</table>
+<p>The writer threads per tenant, each with a client of the pool while it writes - what they do: the plugin's
+section above. <code>0</code>: no writers - every request writes its own history, after its response (before it with
+<code>--troeSync</code>), and nothing is held while the server is down: a request whose history does not go in loses it,
+counted.</p>
+
+<h3 id="mongoc-troe-troeDownExit"><code>--troeDownExit</code></h3>
+<table class="g-opts">
+  <tr><th>Short · variable · type</th><td><code>-troeDownExit</code> · <code>CORAINE_TROEDOWNEXIT</code> · Int</td></tr>
+  <tr><th>Default</th><td><code>0</code></td></tr>
+  <tr><th>Values</th><td>0-86400 (seconds)</td></tr>
+  <tr><th>Plugin</th><td>mongoc-troe</td></tr>
+</table>
+<p>What the broker does when the history's server goes down while it serves. <code>0</code>: it keeps serving the
+current state and its subscriptions; the history is held in memory, up to 8 MiB, retried, and written when the server is
+back - past 8 MiB it is lost, and counted. With <code>&lt;s&gt;</code> the broker exits (code 1, at once, no clean stop)
+after <code>&lt;s&gt;</code> seconds of the server down while history is held, or at the first document of history that
+would be lost, whichever comes first. The history held is lost at the exit. With <code>--troeWriters 0</code> it exits at
+the first history lost.</p>
+<pre>coraine --database corDB --troe mongoc --troeDownExit 30</pre>
+
+<h3 id="mongoc-troe-troeInstanceCap"><code>--troeInstanceCap</code></h3>
+<table class="g-opts">
+  <tr><th>Short · variable · type</th><td><code>-troeCap</code> · <code>CORAINE_TROEINSTANCECAP</code> · Int</td></tr>
+  <tr><th>Default</th><td><code>1000000</code></td></tr>
+  <tr><th>Values</th><td>1-1000000</td></tr>
+  <tr><th>Plugin</th><td>mongoc-troe</td></tr>
+</table>
+<p>The most instances per Attribute a temporal retrieve or query returns when it has no <code>lastN</code> or
+<code>firstN</code> (§ 6.4.7.3); more there: a <code>200</code> with the first page and a <code>Link:
+&lt;...?offsetN=&lt;cap&gt;&gt;; rel="intervalafter"</code> header for the next - as corDB's option of the same name.</p>
+
+<h3 id="mongoc-troe-troeValueIndexes"><code>--troeValueIndexes</code></h3>
+<table class="g-opts">
+  <tr><th>Short · variable · type</th><td><code>-troeValueIndexes</code> · <code>CORAINE_TROEVALUEINDEXES</code> · String</td></tr>
+  <tr><th>Default</th><td>no default - no declared indexes (the admin API can add some)</td></tr>
+  <tr><th>Values</th><td>attribute IRIs, comma-separated, or a JSON array of <code>{ "attribute", "tenant"? }</code>; at most 20</td></tr>
+  <tr><th>Plugin</th><td>mongoc-troe</td></tr>
+</table>
+<p>The attributes whose <code>q</code> value terms an index of the history serves, for temporal queries. Each
+declaration is three partial indexes of <code>attrs</code>, partial on the attribute (<code>meta.a</code>):
+<code>cor_n_&lt;id&gt;</code> on <code>{meta.a, vn}</code> (a number), <code>cor_t_&lt;id&gt;</code> on <code>{meta.a,
+vs}</code> (a string), <code>cor_a_&lt;id&gt;</code> on <code>{meta.a, va}</code> (an array - an array matches
+<code>==</code>, a range and a list by an element, so those read the attribute's arrays too). In the history database of
+every tenant it covers, applied when a tenant's history is opened; an index <code>cor_n_*</code> / <code>cor_t_*</code> /
+<code>cor_a_*</code> that no declaration names is dropped then. <b>No entity type</b>: a history document holds none - a
+declaration with one is refused (<code>409</code> from the admin API, the start stops for the option). Each costs the
+writes of its attribute's history. The format and the other rules are those of <code>--dbValueIndexes</code>;
+<code>/admin/troeIndexes</code> as for timescale, its declarations kept in the default tenant's history database
+(<code>metadata</code>, <code>_id: "troeIndexes"</code>). Needs <code>COR_FEATURE_DB_INDEXES</code> (on by default).</p>
+<p>Measured 2026-12-02 (MongoDB 8.2.12, 20 000 instances of one attribute, one an array): <code>vn == 5</code> reads 10
+buckets with the index, 10 000 without; a range 30; the array instances 1. The indexes take 248 KiB
+(<code>cor_n_</code>) and 20 KiB (<code>cor_a_</code>).</p>
+<pre>coraine --database corDB --troe mongoc --troeValueIndexes https://example.org/speed</pre>
 
 <!-- ======================================================================= -->
 <h2 id="oidc">Plugin: oidc</h2>
@@ -2511,7 +2843,7 @@ the best kept in <code>&lt;dir&gt;/install/etc/tune.env</code> (<code>TUNE_DBLOC
 <code>TUNE_ALLOCATOR</code>: the <code>--dbLockPrefer</code> and the allocator to preload). Needs what
 <code>--pgo</code> needs; a file that is not there: <code>coraine-build: --tune: no workload file
 '&lt;file&gt;'</code>. Not with <code>--http-server builtin</code> (<a
-href="#docs/extreme-performance/the-workload-file">Extreme performance</a>).</p>
+href="#docs/extreme-performance/xp-tune">Extreme performance</a>).</p>
 <pre>coraine-build --tune workload.json --source ~/git /tmp/cb</pre>
 
 <h3 id="build-features"><code>--features</code></h3>
@@ -2548,6 +2880,20 @@ built-in server would be compiled as code never run)</code>). Another value: <co
 '&lt;s&gt;' - mhd, builtin or both</code>; <code>both</code> from a source without it: <code>coraine-build:
 --http-server both: this source has no such build (coraine-build --list-http-servers)</code> (<a
 href="#docs/building/http-server">Choosing the HTTP server</a>).</p>
+
+<h3 id="build-optimize"><code>--optimize</code></h3>
+<table class="g-opts">
+  <tr><th>Short · variable · type</th><td>no short form · no environment variable · String</td></tr>
+  <tr><th>Default</th><td><code>speed</code></td></tr>
+  <tr><th>Values</th><td><code>speed</code>, <code>size</code>; <code>--optimize=&lt;o&gt;</code> too</td></tr>
+  <tr><th>Program</th><td>coraine-build</td></tr>
+</table>
+<p>What the broker's defaults spend RAM on. <code>size</code> is for small hardware: one malloc arena for the process
+- with mongoc, 198 MB after 100 000 entities created in batches of 1000 against 27 MB, on 4 CPUs, for 0-3 % of the
+requests; with corDB 182 MB against 173 MB, for up to 17 % of the creates. <code>MALLOC_ARENA_MAX</code>, when set, still
+decides. Another value: <code>coraine-build: --optimize: '&lt;o&gt;' - speed or size</code> (<a
+href="#docs/building">Building</a>, COR_OPTIMIZE).</p>
+<pre>coraine-build --optimize size --http-server builtin --source ~/git /tmp/cb</pre>
 
 <h3 id="build-bridges"><code>--bridges</code></h3>
 <table class="g-opts">
@@ -2645,6 +2991,42 @@ characters.</p>
 <pre>coraine-build --name edge1 --bridges none --source ~/git /tmp/cb
 . /tmp/cb/install/env &amp;&amp; edge1 --database corDB</pre>
 
+<h3 id="build-image"><code>--image</code></h3>
+<table class="g-opts">
+  <tr><th>Short · variable · type</th><td>no short form · <code>IMAGE_BASE</code>, <code>CONTAINER_ENGINE</code> · String, <code>[registry[:port]/]repository[:tag]</code></td></tr>
+  <tr><th>Default</th><td>none</td></tr>
+  <tr><th>Values</th><td>an image name, e.g. <code>localhost/coraine:mine</code></td></tr>
+  <tr><th>Program</th><td>coraine-build</td></tr>
+</table>
+<p>The build as a container image too, besides <code>&lt;dir&gt;/install</code>: this distribution's base image
+(<code>ID:VERSION_ID</code> of <code>/etc/os-release</code> - <code>IMAGE_BASE</code> names another), the packages of the
+libraries the build links (named by dpkg; a library under <code>/usr/local</code> or <code>/opt</code> copied to the same
+path), and <code>install/</code> laid out as the published image's - the broker in <code>/usr/local/bin</code>, plugins and
+<code>etc</code> in <code>/opt/seamware</code>, its entrypoint (<code>coraine-start</code>) and healthcheck
+(<code>coraine-health</code>). Built with docker, else podman (<code>CONTAINER_ENGINE</code> names one); the image's
+context is <code>&lt;dir&gt;/image</code>. Debian and Ubuntu only. Checked before anything is compiled: no docker nor
+podman, a <code>docker info</code> that fails, a distribution without dpkg, a name of other characters.</p>
+<pre>coraine-build --source ~/git --image localhost/coraine:mine /tmp/cb
+docker run --rm -p 1026:1026 localhost/coraine:mine --database corDB</pre>
+
+<h3 id="build-image-file"><code>--image-file</code></h3>
+<table class="g-opts">
+  <tr><th>Short · variable · type</th><td>no short form · no environment variable · Bool</td></tr>
+  <tr><th>Default</th><td>off</td></tr>
+  <tr><th>Values</th><td>a flag</td></tr>
+  <tr><th>Program</th><td>coraine-build</td></tr>
+</table>
+<p><code>--image</code>'s image saved as a file too, for a machine without a registry: <code>&lt;dir&gt;/image.tar.gz</code>
+- the engine's <code>save</code>, gzipped, the image's name and tag inside it. <code>docker load -i</code> and <code>podman
+load -i</code> read it as it is. Written under a temporary name and renamed when complete, so a save that fails or is
+interrupted leaves no <code>image.tar.gz</code>. Without <code>--image</code> it is refused before anything is compiled:
+<code>coraine-build: --image-file needs --image (the image is saved under its name)</code>. Size: <b>66 MiB</b> for the
+default bridges - the image itself is 66 MiB too: docker keeps its layers compressed already (release, 24 Nov 2026,
+Ubuntu 26.04).</p>
+<pre>coraine-build --source ~/git --image localhost/coraine:mine --image-file /tmp/cb
+scp /tmp/cb/image.tar.gz edge:                    <span class="c"># then, on that machine:</span>
+docker load -i image.tar.gz</pre>
+
 <h3 id="build-source"><code>--source</code></h3>
 <table class="g-opts">
   <tr><th>Short · variable · type</th><td>no short form · <code>LIBS_REF</code> (with a directory) · String</td></tr>
@@ -2669,6 +3051,22 @@ directory without a coraine clone: <code>coraine-build: --source &lt;dir&gt;: no
 reuses it, whatever <code>--source</code> then says.</p>
 <pre>coraine-build --source ~/git /tmp/cb
 LIBS_REF=HEAD coraine-build --source ~/git /tmp/cb</pre>
+
+<h3 id="build-ref"><code>--ref</code></h3>
+<table class="g-opts">
+  <tr><th>Short · variable · type</th><td>no short form · no environment variable · String, <code>&lt;repo&gt;=&lt;ref&gt;</code>, once per repository</td></tr>
+  <tr><th>Default</th><td>none</td></tr>
+  <tr><th>Values</th><td>a repository of the <code>--source</code> directory and a git ref of its clone</td></tr>
+  <tr><th>Program</th><td>coraine-build</td></tr>
+</table>
+<p>With <code>--source &lt;dir&gt;</code>: what of one clone goes into the build instead of the default (coraine: the
+commit checked out; c3 and each lib: <code>origin/main</code>, or <code>LIBS_REF</code>'s) - a branch, a remote's branch, a
+tag, a commit, <code>HEAD</code>. Each ref is checked in its clone before anything is exported; <code>MANIFEST.txt</code> in
+<code>&lt;dir&gt;</code> names the ref and commit of every repository that went in. <code>--list-features</code> and
+<code>--list-bridges</code> read the clones at their refs too. Refused: <code>--ref</code> without a <code>--source</code>
+directory, a repository named twice, a ref the clone does not have, and a <code>&lt;dir&gt;</code> that already holds an
+unpacked source.</p>
+<pre>coraine-build --source ~/git --ref coraine=origin/main --ref corNgsild=feat/x /tmp/cb</pre>
 
 <h3 id="build-help"><code>--help</code></h3>
 <table class="g-opts">

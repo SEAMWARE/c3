@@ -8,7 +8,7 @@ its health probes are in <a href="#docs/administration">Administration</a>.</p>
 
 <p>coraine is one binary plus the plugins it loads at start. With the corDB store it needs <b>no other
 service</b>. The MongoDB store needs a MongoDB server; the TimescaleDB history needs PostgreSQL with the
-TimescaleDB extension.</p>
+TimescaleDB extension, the MongoDB history (coraine after 0.8.0) a MongoDB server.</p>
 
 <ul class="g-cards">
   <li><a href="#docs/installation" data-scroll="apt">apt<span>Ubuntu 26.04, Ubuntu 24.04 LTS, Debian 13 - amd64 and arm64. A systemd service included.</span></a></li>
@@ -18,7 +18,7 @@ TimescaleDB extension.</p>
 
 <!-- ======================================================================= -->
 <h2 id="apt">Install with apt</h2>
-<p>Two packages, from the signed repository <b>https://seamware.github.io/apt</b>:</p>
+<p>Three packages, from the signed repository <b>https://seamware.github.io/apt</b>:</p>
 <pre>curl -fsSL https://seamware.github.io/apt/coraine.gpg | sudo tee /usr/share/keyrings/coraine.gpg &gt; /dev/null
 echo "deb [signed-by=/usr/share/keyrings/coraine.gpg] https://seamware.github.io/apt $(. /etc/os-release; echo $VERSION_CODENAME) main" \
   | sudo tee /etc/apt/sources.list.d/coraine.list
@@ -27,9 +27,12 @@ sudo apt update &amp;&amp; sudo apt install coraine        <span class="c"># or 
 <table class="gtable">
   <tr><th>Package</th><th>What it holds</th></tr>
   <tr><td><code>coraine</code></td><td>the broker (<code>/usr/bin/coraine</code>), <code>coraine-import</code>, every plugin but the DDS
-  bridge (<code>/opt/seamware/plugins</code>), <code>/opt/seamware/etc/contextSourceExtras.json</code>, the systemd unit
+  bridge and the CEP bridge (<code>/opt/seamware/plugins</code>), <code>/opt/seamware/etc/contextSourceExtras.json</code>, the systemd unit
   <code>coraine.service</code> with its options file <code>/etc/default/coraine</code>, and c³, the control center
   (<code>/usr/bin/c3</code>)</td></tr>
+  <tr><td><code>coraine-cep</code></td><td>corCep's rules engine as the bridge plugin <code>cep.so</code> (<code>coraine
+  --bridges cep</code>), in <code>/opt/seamware/plugins/bridge</code>. Built with the <code>coraine</code> of the same version
+  and only for it: <code>coraine</code> depends on exactly that version, so <code>apt install coraine</code> brings it</td></tr>
   <tr><td><code>coraine-dev</code></td><td><code>coraine-build</code>, and the exact source of the same version - coraine and every
   Cor-Lib at the commits built - in <code>/usr/share/coraine/src/coraine-src.tar.xz</code>, with the toolchain and libraries
   to build it as dependencies. No installed headers, no libraries</td></tr>
@@ -38,11 +41,13 @@ sudo apt update &amp;&amp; sudo apt install coraine        <span class="c"># or 
 <ul>
   <li><b>Components.</b> <code>main</code> holds the releases; <code>testing</code> holds builds of a commit between
   releases - put <code>testing</code> in place of <code>main</code> on the <code>deb</code> line.</li>
-  <li><b>Versions.</b> <code>0.6.0+&lt;dist&gt;</code> for a release, <code>0.6.0~git&lt;YYYYMMDD&gt;.&lt;sha8&gt;+&lt;dist&gt;</code>
-  for any other commit (it sorts before <code>0.6.0</code>); <code>&lt;dist&gt;</code> is <code>ubuntu26.04</code>,
-  <code>ubuntu24.04</code> or <code>debian13</code>.</li>
+  <li><b>Versions.</b> <code>0.8.0+&lt;dist&gt;</code> for the release; <code>0.8.0+&lt;dist&gt;.&lt;N&gt;</code> for a package
+  revision - the release built again with a fix of c³'s, the broker the same; <code>0.8.0+&lt;dist&gt;.&lt;YYYYMMDD&gt;.git&lt;sha8&gt;</code>
+  for a build of a later commit of <code>main</code> (component <code>testing</code>). Each sorts after the one before it and
+  before the next release, so <code>apt upgrade</code> installs a revision over its release and a build of a commit over
+  both. <code>&lt;dist&gt;</code> is <code>ubuntu26.04</code>, <code>ubuntu24.04</code> or <code>debian13</code>.</li>
   <li><b>Without the repository.</b> Each run of the <code>Packages</code> workflow keeps its <code>.deb</code> files as
-  artifacts (<code>debs-&lt;dist&gt;-&lt;arch&gt;</code>): <code>sudo apt install ./coraine_0.6.0+ubuntu24.04_amd64.deb</code>
+  artifacts (<code>debs-&lt;dist&gt;-&lt;arch&gt;</code>): <code>sudo apt install ./coraine_0.8.0+ubuntu24.04_amd64.deb</code>
   - apt resolves the dependencies.</li>
   <li><b>Dependencies</b> come from the distribution: OpenSSL, GEOS, libmicrohttpd, libmosquitto, libpq, zstd, and on
   Ubuntu 26.04 the MongoDB C driver v2. Ubuntu 24.04 and Debian 13 package only v1 of that driver, so there the package
@@ -83,9 +88,12 @@ any user; nothing is written outside it. The result is in <code>&lt;dir&gt;/inst
   <tr><td>--pgo</td><td>profile-guided, trained on the measured request shapes - as the packages and the image</td></tr>
   <tr><td>--tune &lt;workload&gt;</td><td>profile-guided on your workload - <a href="#docs/extreme-performance">Extreme performance</a></td></tr>
   <tr><td>--features NAME=ON|OFF,...</td><td>the <code>COR_FEATURE_*</code> switches; <code>--list-features</code> lists them (<code>--json</code> as JSON)</td></tr>
-  <tr><td>--http-server builtin</td><td>corHttp, the built-in HTTP server, instead of libmicrohttpd; the switches that need libmicrohttpd off (<code>POLICY_API</code>). Not with <code>--pgo</code> or <code>--tune</code></td></tr>
+  <tr><td>--http-server builtin|both</td><td><code>builtin</code>: corHttp, the built-in HTTP server, instead of libmicrohttpd; the switches that need libmicrohttpd off (<code>POLICY_API</code>). <code>both</code>: the two, the broker running one (<a href="#docs/options/httpServer">--httpServer</a>). <code>--pgo</code> and <code>--tune</code> take <code>mhd</code> only</td></tr>
+  <tr><td>--optimize speed|size</td><td>what the broker's defaults spend RAM on; <code>size</code> for small hardware (<a href="#docs/building">Building</a>)</td></tr>
+  <tr><td>--image &lt;name&gt; [--image-file]</td><td>the build as a container image too, laid out as the published one; with <code>--image-file</code> also saved as <code>&lt;dir&gt;/image.tar.gz</code>, for <code>docker load -i</code> on a machine without a registry</td></tr>
   <tr><td>--name &lt;exe&gt;</td><td>the broker is <code>install/bin/&lt;exe&gt;</code>: 1-64 of <code>A-Z a-z 0-9 . _ -</code>, not <code>coraine-import</code>. It reads the same <code>CORAINE_*</code> variables</td></tr>
   <tr><td>--source &lt;clones&gt;</td><td>a directory of git clones (coraine and every Cor-Lib side by side) instead of the tarball - committed trees only</td></tr>
+  <tr><td>--ref &lt;repo&gt;=&lt;ref&gt;</td><td>with <code>--source</code>: a branch, tag or commit of one clone in the build, once per repository; <code>MANIFEST.txt</code> names each ref and commit</td></tr>
 </table>
 <p>A plugin of your own - a bridge, say - is compiled against the headers in the unpacked tarball and links none of
 the broker's libraries; a plugin built from the tarball of version X matches the <code>coraine</code> package of version
@@ -101,11 +109,15 @@ docker run --rm -p 1026:1026 quay.io/seamware/coraine:&lt;tag&gt; --database cor
 docker run --rm -p 1026:1026 quay.io/seamware/coraine:&lt;tag&gt; --database mongoc --dbHost mongo</pre>
 <ul>
   <li><b>Tags.</b> <code>quay.io/seamware/coraine:&lt;version&gt;-&lt;date&gt;-&lt;sha&gt;</code> - one immutable tag per merge to
-  main, never <code>latest</code> - and the same with <code>-debug</code>, the debug flavour of that build.</li>
+  main (after a release its version reads <code>0.8.0-post</code>: <code>0.8.0-post-&lt;date&gt;-&lt;sha&gt;</code>), never <code>latest</code> - and the same with <code>-debug</code>, the debug flavour of that build.</li>
   <li><b>Two flavours.</b> <code>release</code>: traces compiled out, for deploying. <code>debug</code>: traces compiled in,
   for <code>--traceLevels</code> and for replaying a crash report from a release image of the same tag.</li>
   <li><b>Options</b> are the arguments after the image name, or <code>-e CORAINE_*</code> variables. The port is not
   fixed: pass <code>--port</code> and publish the one you chose.</li>
+  <li><b>Bridges in the image</b> (<code>--bridges</code>, a <code>bridges.json</code> mounted over
+  <code>/opt/seamware/etc/bridges.json</code>): <code>mqtt</code>, <code>modbus</code>, <code>ckan</code>, <code>aas</code>,
+  <code>cep</code>, and <code>dds</code> unless built with <code>DDS=off</code>. <code>opcua</code> only in an image built with
+  <code>OPCUA=on</code> (<code>make docker OPCUA=on</code>): it then carries open62541 too - 253 against 241 MB (2026-11-26).</li>
   <li><b>Building one</b>: <code>make docker</code> in the coraine repository (<code>DOCKER_BUILD=debug</code> for the debug
   flavour). It stages each Cor-Lib's <b>committed</b> state - uncommitted work in a sibling repository is not in the image.
   <code>docker/docker-compose.yml</code> is a broker with MongoDB.</li>
@@ -129,7 +141,9 @@ make i                          <span class="c"># release build + install</span>
 <code>/opt/seamware/etc/contextSourceExtras.json</code> - run it with the privileges for that, or create those
 directories first.</p>
 <div class="g-callout"><p>The MongoDB C driver <b>v2</b> (<code>mongoc2.pc</code>) is the usual build snag: few distributions
-package it. <code>cmake -DCOR_FEATURE_MONGOC=OFF</code> builds without MongoDB; run with <code>--database corDB</code>.</p></div>
+package it. <code>cmake -DCOR_FEATURE_MONGOC=OFF</code> (<code>coraine-build --features MONGOC=OFF</code>) builds without
+MongoDB: the broker then runs corDB, its <code>--database</code> default. The other way round, <code>make release
+COR_WITH_CORDB=0</code> (<code>--features CORDB=OFF</code>) builds mongoc alone (<a href="#docs/building">Building</a>).</p></div>
 <p>The system packages (Debian / Ubuntu): <code>libmicrohttpd-dev</code>, <code>libssl-dev</code>, <code>libmosquitto-dev</code> (MQTT),
 <code>libgeos-dev</code> (geo-queries), <code>libicu-dev</code> (<code>orderBy</code> collation), <code>libpq-dev</code> (TimescaleDB),
 <code>cmake build-essential</code>, and the MongoDB C driver v2. Every package and make target:
@@ -166,6 +180,7 @@ the background with the log in a file (<a href="#docs/administration/running">Fo
   <tr><td><code>none</code> <span class="muted">(default)</span></td><td>no history; the Temporal API has nothing to answer</td></tr>
   <tr><td><code>corDB</code></td><td>inside corDB's own store - it needs <code>--database corDB</code></td></tr>
   <tr><td><code>timescale</code></td><td>PostgreSQL + TimescaleDB, a database per tenant (<code>corh</code>, <code>corh_&lt;tenant&gt;</code>)</td></tr>
+  <tr><td><code>mongoc</code> <span class="muted">(coraine after 0.8.0)</span></td><td>MongoDB, a time-series collection, a database per tenant (<code>corh</code>, <code>corh-&lt;tenant&gt;</code>) - the server of <code>--database mongoc</code> or another one (<a href="#docs/installation" data-scroll="mongoc-history">below</a>)</td></tr>
   <tr><td><code>ramDB</code></td><td>a ring of the latest TRoE events in RAM - a dev/test tool; answers no temporal query</td></tr>
 </table>
 
@@ -218,7 +233,7 @@ refused with 503 <code>PersistenceUnavailable</code> and reads are served, until
 broker whose content is only ever the latest value (pub/sub, a cache in front of another system).</p>
 <div class="g-callout warn"><p><b>A restart starts empty</b>, by design, and nothing warns about it at runtime.
 <code>--dbDir</code> is an unknown option with ramDB, and <code>--troe corDB</code> is refused; <code>none</code>,
-<code>timescale</code> and <code>ramDB</code> work.</p></div>
+<code>timescale</code>, <code>mongoc</code> and <code>ramDB</code> work.</p></div>
 
 <h3 id="timescale">TimescaleDB history (<code>--troe timescale</code>)</h3>
 <table class="g-opts">
@@ -241,7 +256,38 @@ with 50 connections, 2-6&nbsp;% with one. The queue holds at most 8&nbsp;MiB. A 
 queued; <code>kill -9</code>, a crash or an OOM kill loses it - up to 8&nbsp;MiB, the rows of the last few milliseconds while
 the database keeps up. Every broker writing to the same PostgreSQL should run with the same <code>--troeSqlIndexes</code>.</p>
 
-<h3 id="db-down">When PostgreSQL is down</h3>
+<h3 id="mongoc-history">MongoDB history (<code>--troe mongoc</code>)</h3>
+<p class="muted">coraine after 0.8.0.</p>
+<p>The temporal history in MongoDB, a database per tenant (<code>corh</code>, <code>corh-&lt;tenant&gt;</code>): the attribute
+instances in a time-series collection (<code>attrs</code>), the entity events in a plain one (<code>entities</code>). It may be
+the server of <code>--database mongoc</code> - in databases of its own, by <code>--troeName</code> - or another one. Works
+with any <code>--database</code>.</p>
+<table class="g-opts">
+  <tr><th>Option</th><th>Default - what it does</th></tr>
+  <tr><td>--troeHost / --troePort<span class="env">CORAINE_TROEHOST, CORAINE_TROEPORT</span></td><td><code>localhost</code> / 27017 - the MongoDB server</td></tr>
+  <tr><td>--troeUser / --troePwd<span class="env">CORAINE_TROEUSER, CORAINE_TROEPWD</span></td><td>none / none - its user and password, percent-encoded. <code>--troePwd</code> is a secret (<code>***</code> in <code>/admin/config</code>)</td></tr>
+  <tr><td>--troeURI<span class="env">CORAINE_TROEURI</span></td><td>none - the whole connection string (a replica set, TLS, <code>mongodb+srv://</code>); replaces the four above</td></tr>
+  <tr><td>--troeName<span class="env">CORAINE_TROENAME</span></td><td><code>corh</code> - the default tenant's database, and the prefix of the others; on the server of <code>--database mongoc</code> not its <code>--dbName</code></td></tr>
+  <tr><td>--troeConnectTimeout<span class="env">CORAINE_TROECONNECTTIMEOUT</span></td><td>30 - seconds a start waits for the server, a try every 2 s</td></tr>
+  <tr><td>--troeWriters<span class="env">CORAINE_TROEWRITERS</span></td><td>8 - writer threads per tenant, one unordered <code>insertMany</code> per collection for the history of many requests. 0: every request writes its own, nothing held</td></tr>
+  <tr><td>--troeDownExit<span class="env">CORAINE_TROEDOWNEXIT</span></td><td>0 (never) - seconds the server may be down before the broker exits with 1 (<a href="#docs/installation" data-scroll="db-down">below</a>)</td></tr>
+  <tr><td>--troeInstanceCap / -troeCap<span class="env">CORAINE_TROEINSTANCECAP</span></td><td>1000000 - instances per attribute a temporal query returns without <code>firstN</code> / <code>lastN</code></td></tr>
+  <tr><td>--troeValueIndexes<span class="env">CORAINE_TROEVALUEINDEXES</span></td><td>none - the declared indexes of the history, as timescale's, with no entity type (<a href="#docs/database-indexes" data-scroll="mongodb-history">Database indexes</a>)</td></tr>
+</table>
+<pre>coraine --troe mongoc --troeSync                                  <span class="c"># state and history on localhost:27017</span>
+coraine --database corDB --troe mongoc --troeURI "mongodb+srv://coraine:pw@cluster0.example.net/"</pre>
+<p>A request's history goes to the tenant's writer threads - after its response, or before it with
+<code>--troeSync</code>; a temporal read waits for what is queued before it. While the server is down the history is
+held and retried as timescale's is (below), with one difference: a time-series collection takes no transaction, so a
+batch cut off by the server going down in the middle of its insert is written again once it is back - its instances
+already in are there twice, never lost. Options and the document layout: <a href="#docs/options" data-scroll="mongoc-troe">Plugin:
+mongoc-troe</a>.</p>
+
+<h3 id="db-down">When the history's database is down</h3>
+<p><code>--troe timescale</code> and <code>--troe mongoc</code>. The database is down when a write of the history finds no
+connection to it, or a server that cannot take writes: PostgreSQL shutting down, a standby, out of disk or of
+connections; MongoDB not reached within 2 s, shutting down, or no primary. A write that fails for its own rows - a
+value the database refuses - is not that: it loses only that request's rows, and is logged.</p>
 <p><b>The current state and its subscriptions are served as before.</b> The history is held in memory, retried, and
 written when the database is back - nothing is lost while what is held stays under 8&nbsp;MiB.</p>
 <table class="gtable">
@@ -273,8 +319,12 @@ written when the database is back - nothing is lost while what is held stays und
 <!-- ======================================================================= -->
 <h2 id="tenants">Tenants</h2>
 <p>A request names its tenant in the <code>NGSILD-Tenant</code> header. With mongoc each tenant is a database of its
-own, with corDB a store of its own (with <code>--dbDir</code>, a directory of its own). Nothing is configured: a write
-naming an unknown tenant creates it; a read of one that does not exist is <b>404</b> <code>NonexistentTenant</code>.</p>
+own, with corDB a store of its own (with <code>--dbDir</code>, a directory of its own). Nothing is configured: a request
+that creates something on an unknown tenant creates the tenant too - Create Entity, Batch Create, Batch Upsert, Create
+Temporal Evolution, Create Subscription, the context source registrations and subscriptions, and the creations of
+Snapshots, Service Registrations, Combined Service Templates, Service Executions and EntityMaps. Any other request on a
+tenant that does not exist - a query, an update, a PATCH, a DELETE - answers <b>404</b> <code>NonexistentTenant</code>
+and creates nothing.</p>
 
 <!-- ======================================================================= -->
 <h2 id="check">Check an installation</h2>

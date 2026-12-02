@@ -16,25 +16,38 @@ on this machine and does the work; the browser window is the interface.</p>
   <li><a href="#dashboard">Dashboard<span>dashboards built by the user from what the brokers hold: WireCloud, in containers c³ starts, shown in the page and logged in by c³</span></a></li>
   <li><a href="#docs">Documentation<span>these guides - searchable, offline - and every component, with its guide and its repository</span></a></li>
 </ul>
-<p>The DDS, OPC UA and AAS mappings are in Operate's broker form. The <b>AI Assist</b> button in the header says what is planned; nothing
-of it is built.</p>
+<p>The DDS, OPC UA and AAS mappings are in Operate's broker form. <b>AI Assist</b>, the header's button, answers
+questions about the broker in plain language and acts on c³'s pages (<a href="#docs/c3/assist">below</a>).</p>
 
 <h2 id="start">Starting it</h2>
 <p>c³ builds against the Cor-Libs as coraine does - sibling checkouts, each built with <code>make</code> in it
 (<code>COR_LIBS=&lt;dir&gt;</code> for checkouts elsewhere). It needs <code>gcc</code>, <code>make</code>, OpenSSL
 (<code>libssl-dev</code>) and zlib (<code>zlib1g-dev</code>, for the map files), and a browser.</p>
+<p>Installing a release - Homebrew on macOS, the packages on Linux, and a broker beside it in Docker
+(<code>docker compose -f docker/compose.yml up -d</code>) - is in c³'s
+<a href="https://github.com/SEAMWARE/c3/blob/main/INSTALL.md" target="_blank" rel="noopener">INSTALL.md</a>. From
+source:</p>
 <pre>mkdir seamware &amp;&amp; cd seamware
-for r in corBase corLog corAlloc corArgs corTree corJson corHttp corRest c3; do
-  git clone https://github.com/SEAMWARE/$r
+for r in corBase corLog corAlloc corArgs corTree corJson corHttp corRest; do
+  git clone https://github.com/SEAMWARE-cor/$r
 done
+git clone https://github.com/SEAMWARE/c3
 for r in corBase corLog corAlloc corArgs corTree corJson corHttp corRest; do make -C $r; done
 cd c3
 make                  <span class="c"># ./c3</span>
 ./c3                  <span class="c"># opens the application; Ctrl-C stops it</span></pre>
-<p><code>make install</code> (<code>PREFIX=/usr/local</code>, <code>DESTDIR</code> for packaging) installs
-<code>bin/c3</code> and <code>share/c3/www</code>; <code>make run ARGS="--port 7901 --no-browser"</code> builds and
-runs from the checkout.</p>
-<p>A c³ started while one runs on its port opens that one in the browser and ends. When the running one is an
+<p><code>make</code> also builds <code>c3-window</code>, c³'s own window (Qt 6 WebEngine), when Qt 6 WebEngine is
+there (Debian/Ubuntu: <code>qt6-base-dev qt6-webengine-dev qt6-webchannel-dev cmake</code>); <code>make window</code>
+builds it alone. On macOS the makefile builds with clang and Homebrew's OpenSSL. <code>make install</code>
+(<code>PREFIX=/usr/local</code>, <code>DESTDIR</code> for packaging) installs <code>bin/c3</code> (and
+<code>bin/c3-window</code> when built), <code>share/c3/www</code>, and the menu's and the dock's c³: the desktop entry
+<code>share/applications/com.seamware.c3.desktop</code> and its icon. <code>DESKTOP_EXEC=&lt;path&gt;</code> makes the
+desktop entry run a launcher of one's own instead; <code>make install-launcher</code> installs
+<code>bin/c3-launch</code> as that launcher - the newest c3 installed anywhere, its log in
+<code>~/.local/state/c3/c3.log</code>, its environment from <code>~/.config/c3/launch.env</code>.
+<code>make uninstall</code> removes them; <code>make test</code> runs the backend's checks; <code>make run
+ARGS="--port 7901 --no-browser"</code> builds and runs from the checkout.</p>
+<p>A c³ started while one runs on its port has that one open its window and ends. When the running one is an
 earlier build of the same file - it was started from <code>bin/c3</code>, and an install replaced the file since -
 the new one stops it (SIGTERM, the port free within 10 s) and starts in its place, as a stop by hand would: the
 brokers and services it started keep running and the new one attaches to them, a build that runs is cancelled.</p>
@@ -68,19 +81,31 @@ brokers and services it started keep running and the new one attaches to them, a
 
 <h3 id="window">The window</h3>
 <ul>
-  <li><b>Chrome or Chromium</b> in <code>$PATH</code> (<code>google-chrome</code>, <code>google-chrome-stable</code>,
+  <li><b>c3-window</b>, beside the <code>c3</code> binary or in <code>$PATH</code>: c³'s own window, a Qt WebEngine
+  view, app id <code>com.seamware.c3</code> - the dock's c³ icon is its icon, and a click on it shows the window
+  again. It closes when c³ stops.</li>
+  <li>Else <b>Chrome or Chromium</b> in <code>$PATH</code> (<code>google-chrome</code>, <code>google-chrome-stable</code>,
   <code>chromium</code>, <code>chromium-browser</code>; on macOS also in <code>/Applications</code>): an application
   window of its own, full-screen, with a profile of its own in <code>$XDG_STATE_HOME/c3/chrome</code>
-  (<code>~/.local/state/c3/chrome</code>). Full-screen, its leave-full-screen (as F11, or Esc when nothing on the page is open), minimise and close buttons are in c³'s header; closing the window
-  leaves c³ running.</li>
+  (<code>~/.local/state/c3/chrome</code>) - c³'s alone: a Chrome on it that no c³
+  controls is stopped before c³ opens its window.</li>
   <li>Otherwise the default browser: <code>xdg-open</code>, <code>open</code> on macOS.</li>
   <li><b>No screen</b> (Linux, no <code>$DISPLAY</code> and no <code>$WAYLAND_DISPLAY</code>): the URL is printed, with
   the <code>ssh -L</code> line to reach it from another machine.</li>
 </ul>
+<p>The window is full-screen; its leave-full-screen (as F11), minimise and close buttons are in c³'s header, and
+closing it leaves c³ running. <b>Esc</b> leaves full-screen when nothing on the page uses it - an open menu, panel or
+dialog takes it first and closes. Every popup, panel and question box closes by a red <b>×</b> in its top right
+corner, its tooltip saying what closing means; its other buttons are its actions.</p>
+<p>On Wayland a window comes to the front only with the activation token of the click that asked for it: a second
+<code>c3</code> started from the menu or the dock hands its token to the running one, which shows its window with it.
+Without a token (a <code>c3</code> typed in a terminal) the desktop may say "c³ is ready" instead.</p>
 <p>The backend answers <b>this machine only</b>: a connection from another address is a 403, and so is a request whose
 <code>Host</code> is not <code>localhost</code>, <code>127.0.0.1</code> or <code>[::1]</code>. From another machine:
-<code>ssh -L 7900:localhost:7900 &lt;host&gt;</code>. A second <code>c3</code> on a port where one runs opens the
-running one and exits; any other program on the port is an error.</p>
+<code>ssh -L 7900:localhost:7900 &lt;host&gt;</code>. A second <code>c3</code> on a port where one runs asks that
+one to open its window (<code>POST /api/window/open</code>) - shown again, or a new one when it was closed - and exits;
+a running c³ of an earlier version, or one with no screen, cannot, and the second one opens a window itself. Any other
+program on the port is an error.</p>
 <p>Every request c³ sends - to a broker, an OpenID provider, a verifier - goes through the environment's proxies
 (<code>https_proxy</code>, <code>http_proxy</code>, <code>no_proxy</code>); a broker on this machine wants
 <code>no_proxy=127.0.0.1,localhost</code>. A private CA's certificate: <code>SSL_CERT_FILE</code>.</p>
@@ -98,6 +123,8 @@ running one and exits; any other program on the port is an error.</p>
   for a broker in a container and for the services</td></tr>
   <tr><td>Dashboard</td><td>Docker or Podman, and WireCloud 2's image <code>wirecloud-fastapi:latest</code> built from
   its source (see <a href="#dashboard-image">below</a>)</td></tr>
+  <tr><td>AI Assist</td><td>Claude Code (<code>claude</code>, logged in) and corMcp in <code>$PATH</code>, and
+  <code>C3_DEV=1</code> in c³'s environment (<a href="#docs/c3/assist">below</a>)</td></tr>
   <tr><td>Documentation</td><td>nothing - the pages are part of c³</td></tr>
 </table>
 <p>What is missing greys the part that needs it, with what to install.</p>
@@ -250,8 +277,10 @@ broker:</p>
   data</b> never deletes a directory chosen - the <b>history DB</b> (<code>--troe</code> none, corDB, timescale or
   mongoc - coraine after 0.8.0), the port and health port, the grace period (seconds from SIGTERM to SIGKILL), the WebSocket transport,
   the admin API, distributed operations, <code>-v</code>.</li>
-  <li><b>Bridges</b> - every bridge c³ knows, those the broker lacks greyed with the reason; CKAN, OPC UA, AAS and
-  the mappers' buttons show only with their bridge ticked. Without a bridge configuration file of one's own, c³
+  <li><b>Bridges</b> - every bridge c³ knows (aas, cep, ckan, dds, modbus, mqtt, opcua, and any other the broker
+  has), those the broker lacks greyed with the reason; CKAN, OPC UA, AAS and
+  the mappers' buttons show only with their bridge ticked. With cep (corCep's rule engine in the broker), c³ adds
+  <code>--cep-broker http://127.0.0.1:&lt;the broker's port&gt;</code>, so the engine's requests go to this broker. Without a bridge configuration file of one's own, c³
   writes it: c³'s Mosquitto for mqtt, the DDS domain and mapping, the CKAN
   datasets ticked, an OPC UA server and its channels, an AAS server and its AssetChannels.</li>
   <li><b>Map DDS topics, services and actions</b> (<a href="#docs/c3/dds-mapper">the DDS mapper</a>), <b>Map an OPC
@@ -511,9 +540,18 @@ entities and <code>PUT /admin/log</code> only, and only from c³'s own page.</p>
   same colours.</li>
   <li>The layout is deterministic: the same entities and Relationships give the same picture, whatever order the broker
   sent them in. Every arrow points up; entities with no Relationship go in a grid below.</li>
-  <li>The wheel zooms, a drag moves the view or a box; <b>Fit</b> and <code>0</code> show everything.</li>
-  <li>A click shows an entity's attributes - kinds, values, <code>unitCode</code>, <code>observedAt</code>,
-  <code>datasetId</code>, sub-attributes - and its JSON; a Relationship's target is a link.</li>
+  <li>The wheel zooms, a drag moves the view or a box; <b>Fit</b> and <code>0</code> show everything.
+  <b>relationships</b>, beside the zoom: <code>all</code> the arrows, <code>selected</code> those the selection lights
+  up, <code>none</code> - kept per broker, apart from the map's.</li>
+  <li><b>The attribute panel</b> - a click on a box: the entity's <code>id</code> (a click on it opens the entity's
+  menu), <code>type</code> and <code>scope</code>, then its attributes - kinds, values, <code>unitCode</code>,
+  <code>observedAt</code>, <code>datasetId</code>, sub-attributes; a Relationship's target is a link.
+  <b>sysAttrs</b>, ticked, reads the entity again with <code>options=sysAttrs</code> and shows every
+  <code>createdAt</code> and <code>modifiedAt</code>. Its width is dragged on its left edge; its <b>×</b> closes it,
+  the selection kept, and selecting an entity brings it back.</li>
+  <li><b>Deletes ask first</b> - every delete in Explore (an entity, an attribute, a history, an instance) asks
+  "Delete &lt;what&gt; at the broker? It cannot be undone.", the red <b>×</b> focused; on a broker c³ sends no token
+  to, the question says that anyone who can reach it can delete as well.</li>
   <li><b>An entity's menu</b> (right-click, or Shift+F10): <b>With linked entities</b> (<code>join=inline&amp;joinLevel=1,
   2, 3</code>: one box holding the entities its Relationships point to - with <b>Follow</b>, only on an entity with a Relationship), <b>Neighbourhood</b> (the entities one
   Relationship away, out or in), <b>Follow</b>, <b>Hide type</b>, <b>Copy id</b>, <b>Show JSON</b>, <b>Edit…</b>,
@@ -535,7 +573,8 @@ entities and <code>PUT /admin/log</code> only, and only from c³'s own page.</p>
 <h3 id="map">The map</h3>
 <p><b>Graph / Map</b> switches the view, kept per broker. On the map, every loaded entity with a GeoProperty
 (<code>location</code> first, then any other): a Point as a marker, a LineString as a line, a Polygon as an area, in the
-type's colour; Relationships as lines with an arrowhead at the target - all, or the selected entity's only.</p>
+type's colour; Relationships as lines with an arrowhead at the target - all, the selected entity's only, or none
+(<b>relationships</b>, kept per broker).</p>
 <ul>
   <li><b>Colour by</b> <code>type</code>, or a Relationship (<code>inDistrict →</code>): each target and the entities
   pointing at it in one colour, with a legend.</li>
@@ -581,6 +620,12 @@ HTTP</b> says how the changes arrive:</p>
 <p>The subscription (named <code>c3-live:&lt;port&gt;</code>) watches the types loaded, every attribute and every kind
 of change; it is replaced when the picks change and deleted when the page closes. The changes are applied every 250 ms;
 when the broker goes away, the page watches again until it is back.</p>
+<p><b>When the broker goes away</b> - while Explore is connected, c³ asks the broker every 5 s whether it is there
+(<code>GET /version</code>, any answer will do) unless it answered another of the page's requests in those 5 s, and at
+once when the live connection loses its WebSocket. Not reached twice, 1.5 s apart: Explore shows <b>The broker cannot
+be reached</b> - "It stopped answering at &lt;time&gt;" - its editor, History panel and JSON closed, the state
+<b>Lost</b>, and a popup says so over Explore, the Dashboard and Operate. When the broker answers again, Explore
+connects to it again by itself.</p>
 <ul>
   <li><b>Alarms</b> - alert rules per broker: a title, a severity, an entity type and a <code>q</code>, each a
   subscription of its own. A match raises an alarm - a toast, a row, the entity ringed on the map until
@@ -731,6 +776,35 @@ WireCloud runs the same, without the MCP server. A WireCloud started before the 
 rel="noopener">#6</a>). Without the image, Start says so and starts nothing.</p>
 
 <!-- ======================================================================= -->
+<h2 id="assist">AI Assist</h2>
+<p>The header's <b>AI Assist</b> opens a panel: a question in plain language about the broker Explore is connected
+to - "which rooms are too warm", "why does this subscription not notify" - answered with what the model read, each
+tool call it made shown as it is made. A conversation goes on with the next question.</p>
+<ul>
+  <li><b>The model</b> is Claude, run by Claude Code (<code>claude -p</code>) on the login of the user running c³ -
+  their own subscription. On with <code>C3_DEV=1</code> in c³'s environment; <code>C3_ASSIST_MODEL</code> picks the
+  model (<code>sonnet</code> when unset, <code>haiku</code>, <code>opus</code> or a full model id). Without it the
+  panel says why AI Assist is not available.</li>
+  <li><b>The broker</b> - read through <a href="#docs/cormcp">corMcp</a>, started for the question with Explore's
+  broker, tenant and token: its data, and on coraine the broker itself (its health, configuration, log, why a
+  subscription does not notify). The token stays on this machine, in a file of mode 600 that lives as long as the
+  question. No tool of Claude Code's own is offered: the model reads the broker, nothing else of the machine.</li>
+  <li><b>c³'s pages</b> - c³ commands the model may call: the view (types loaded, hidden, coloured, highlighted, an
+  entity selected, graph or map, an entity's History), Compile and Operate (a build started, a broker started or
+  stopped), and writes to the broker (entities, subscriptions, indexes, a test broker filled from a description).
+  A command with effects beyond the view asks the user first; <b>undo</b> takes the last change back.</li>
+  <li><b>Dashboards</b> - while the Dashboard runs with WireCloud's MCP server (<a href="#docs/c3/dashboard-image">its
+  image</a>), the model builds and changes the user's dashboards with c³'s widgets, as WireCloud's <code>admin</code>
+  through the OAuth client <code>c3-assist</code> (nothing deleted or uninstalled); the Dashboard shows the workspace
+  it changed when the answer ends.</li>
+  <li><b>Reports</b> - what the assistant could not do, got wrong, or did slowly, and c³'s own bugs: a draft the user
+  reads, then <b>File on GitHub</b> - with <code>gh</code> logged in, filed as the user; without it, GitHub's new-issue
+  page filled in.</li>
+</ul>
+<p>The conversations run in an empty directory, <code>$XDG_DATA_HOME/c3/assist/work</code>. <code>C3_CORMCP</code>
+names corMcp's path (default: found in <code>$PATH</code>).</p>
+
+<!-- ======================================================================= -->
 <h2 id="documentation">The Documentation page</h2>
 <p>These guides: the list (<code>#docs</code>), a guide (<code>#docs/&lt;guide&gt;</code>) and a section of it
 (<code>#docs/&lt;guide&gt;/&lt;section&gt;</code>), with <b>On this page</b>, the previous and next guide, and search
@@ -759,7 +833,11 @@ the page's name, marked as being in c³.</p>
   <tr><td><code>compile</code></td><td>Compile's current choice, the presets, and <code>source</code>: the package or
   the directory of clones, <code>repoPaths</code>, the clones elsewhere, and <code>repoRefs</code>, the branch chosen
   per repository (main is not kept)</td></tr>
-  <tr><td><code>run.brokers</code></td><td>the brokers Operate started, with their options</td></tr>
+  <tr><td><code>run.brokers</code></td><td>the brokers Operate started, with their options - or, for a broker started
+  outside c³ and started again from Operate, its own executable, working directory, environment and command
+  line</td></tr>
+  <tr><td><code>dashboard.widgetsWrite</code></td><td>whether the Dashboard's widgets may write entities (<b>Widgets
+  may write</b>); not set: yes</td></tr>
   <tr><td><code>ui.lastPage</code></td><td>the page shown last</td></tr>
   <tr><td><code>ui.lang</code>, <code>ui.textSize</code></td><td>the language c³ is shown in, and the size of its text
   (the <b>Aa</b> button in the header: 90 to 200 %, 100 by default) - remembered for the next time, in any browser</td></tr>
@@ -783,9 +861,15 @@ run/&lt;name&gt;/bridges.json the bridge configuration c3 writes
 run/&lt;name&gt;/opcua.password, aas.authorization   the OPC UA password, the AAS Authorization header (mode 600)
 run/services/&lt;container&gt;.log
 run/services/c3-dashboard.log  the Dashboard's starts and stops: c3's lines, the commands, their output
+run/external/&lt;port&gt;.json  how a broker c³ did not start runs - kept once it has stopped
+dds/                    the DDS mapper's files: dds-bridge.json, dds-context.jsonld, dds-mapping.json, dds-types/
+opcua/                  the OPC UA mapper's: opcua-bridge.json, opcua-context.jsonld, opcua-mapping.json, opcua.password
+logs/&lt;host_port&gt;/       a broker's trimmed-off log lines, saved here by Operate's Log file
+assist/work/            AI Assist's conversations
 maps/&lt;id&gt;.pmtiles       a downloaded map area
 maps/fonts/             the label fonts</pre>
-<p>Chrome's profile for c³'s window is in <code>$XDG_STATE_HOME/c3/chrome</code>.</p>
+<p>Chrome's profile for c³'s window is in <code>$XDG_STATE_HOME/c3/chrome</code>; the launcher's log
+(<code>make install-launcher</code>) in <code>~/.local/state/c3/c3.log</code>.</p>
 
 <!-- ======================================================================= -->
 <h2 id="built-on">How it is built</h2>
@@ -796,6 +880,8 @@ maps/fonts/             the label fonts</pre>
 bodies), <a href="#docs/lib-corargs">corArgs</a> (the command line), and corAlloc, corBase, corLog under them; zlib and
 OpenSSL. A proxied request leaves the event loop and is sent on a thread of its own: a slow or absent broker holds up
 nothing else (timeout 15 s, the largest answer 64 MiB).</p>
+<p>c3-window is a small Qt 6 WebEngine program
+(<code>qt/</code>), built with CMake.</p>
 <p>The frontend is plain JavaScript modules, HTML and CSS - no build step, no framework, nothing from a CDN. The map's
 libraries (MapLibre GL JS, pmtiles, @protomaps/basemaps) are copied as published into <code>www/vendor/</code>, each
 with its licence.</p>

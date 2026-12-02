@@ -97,8 +97,9 @@ a container of that system - by default <code>debian:12</code>, the base of <cod
 <code>corAlloc</code>, <code>corLog</code>, <code>corBase</code>, <code>corArgs</code>, <code>corNgsild</code>), read
 only: nothing of the clones' own build directories is touched.</p>
 <pre>git clone https://github.com/SEAMWARE/corApisixNgsild
-for r in coraine corJson corTree corAlloc corLog corBase corArgs corNgsild; do
-  git clone https://github.com/SEAMWARE/$r
+git clone https://github.com/SEAMWARE/coraine
+for r in corJson corTree corAlloc corLog corBase corArgs corNgsild; do
+  git clone https://github.com/SEAMWARE-cor/$r
 done
 cd corApisixNgsild
 ./build-in-docker.sh        <span class="c"># dist/debian-12/libngsildpep.so</span></pre>

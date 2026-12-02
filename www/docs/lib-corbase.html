@@ -17,16 +17,22 @@ Repository: <a href="https://github.com/SEAMWARE-cor/corBase" target="_blank" re
   <tr><td>corMemoryLimit.h</td><td>the memory limit the process lives under, in bytes, 0 for none: the smallest <code>memory.max</code> from its cgroup up to the root (v2), <code>memory.limit_in_bytes</code> (v1)</td></tr>
   <tr><td>corDaemonize.h</td><td>detach from the terminal: fork (the parent exits 0), <code>setsid</code>, <code>chdir("/")</code>, the standard descriptors on <code>/dev/null</code>. Before the first thread is created</td></tr>
   <tr><td>corFileRead.h</td><td>a whole file into a <code>malloc</code>ed, NUL-terminated buffer, sized with <code>stat()</code>; 0, or 1-4 on an error, which it logs</td></tr>
+  <tr><td>corFileMtimeNs.h</td><td>a file's modification time in nanoseconds since the epoch, from its <code>struct stat</code> (Linux <code>st_mtim</code>, macOS <code>st_mtimespec</code>)</td></tr>
+  <tr><td>corExePath.h</td><td>the running program's own file, its full path with links resolved (Linux <code>/proc/self/exe</code>, macOS <code>_NSGetExecutablePath</code>); false when it cannot be found</td></tr>
   <tr><td>corFileReadInto.h</td><td>a small file into the caller's buffer, until EOF - for <code>/proc</code> and <code>/sys</code>, whose files report a size of 0 or 4096; no allocation, no log, -1 on an error</td></tr>
   <tr><td>corTime.h</td><td><code>corTimeGet</code> (<code>CLOCK_REALTIME</code>), <code>corTimeDiff</code>, <code>corTimeAccumulate</code> - <code>timespec</code>s, and optionally the seconds as a <code>float</code></td></tr>
   <tr><td>corTimeIso.h</td><td>epoch nanoseconds as ISO 8601 UTC, 0-9 fraction digits (truncated), trailing zeros dropped on request; no libc time or <code>printf</code> call. <code>buf</code> holds 31 bytes</td></tr>
-  <tr><td>corCrc32c.h</td><td>CRC-32C, with the CPU's instruction where there is one (SSE4.2, the ARMv8 CRC extension), a table where not - the same value either way</td></tr>
+  <tr><td>corCrc32c.h</td><td>CRC-32C, with the CPU's instruction where there is one (SSE4.2, the ARMv8 CRC extension - always there on Apple silicon), a table where not - the same value either way</td></tr>
   <tr><td>corFloatTrim.h</td><td>a <code>double</code> as text without trailing zeros, at most 9 decimals; the shortest <code>%g</code> that reads back exactly for a value fixed point cannot hold. <code>inf</code>, <code>-inf</code> and <code>NaN</code>, which JSON cannot hold, are written <code>null</code>. The buffer holds 31 bytes</td></tr>
+  <tr><td>corBase64UrlDecode.h</td><td>base64url (RFC 4648 § 5) into the caller's buffer (room for <code>len * 3 / 4 + 3</code> bytes), padding optional, standard base64's <code>+</code> and <code>/</code> taken too; the number of bytes, -1 when the text is not base64url</td></tr>
+  <tr><td>corLanguageTagWellFormed.h</td><td>is a string a well-formed RFC 5646 (BCP 47) language tag - its shape (<code>en</code>, <code>zh-Hans-CN</code>, <code>de-CH-1901</code>, <code>und-u-ks-identic</code>, <code>x-...</code>), not the IANA registry, so <code>zz</code> passes</td></tr>
+  <tr><td>corCollate.h</td><td>two UTF-8 strings compared in a collation, without ICU: <code>corCollationParse(tag, &amp;coll)</code> reads it from a BCP 47 tag, <code>corCollate(a, b, &amp;coll)</code> answers as <code>strcmp</code>. The CLDR root order on three levels (base letters, then accents, then case, lowercase first: <code>apple &lt; Apple &lt; äpple &lt; banana</code>); punctuation before digits, digits before letters; <code>sv</code> (å, ä, ö after z) and <code>de-u-co-phonebk</code> (ä as ae) tailored, <code>-u-kn</code> numeric (<code>item2 &lt; item10</code>); any other language is the root order. Weights for ASCII, Latin-1 and Latin Extended-A, every other character after the Latin letters by code point; equal strings ordered by their bytes, so the order is total</td></tr>
   <tr><td>corSizeText.h</td><td>a byte count as <code>"512 B"</code>, <code>"64 KiB"</code>, <code>"4096 MiB"</code> - whole units, rounded down, no GiB</td></tr>
   <tr><td>corUriPasswordMask.h</td><td>a URI with its password as <code>***</code>, for a log line or an error</td></tr>
   <tr><td>corHeaderIsCredential.h</td><td>is an HTTP header a credential (<code>Authorization</code>, <code>Cookie</code>, ...), in any case - no allocation, callable from a signal handler</td></tr>
   <tr><td>corStringSplit.h, corStringSort.h, corStringReplace.h, corStringArrayJoin.h, corStringArrayLookup.h, corStringInArray.h, corStrEq.h, corCharCount.h, corCharChecksum.h, corFileSuffixExtract.h, corProgName.h</td><td>string helpers</td></tr>
   <tr><td>corMacros.h</td><td><code>COR_VEC_SIZE</code>, <code>COR_MAX</code>, <code>COR_MIN</code>, <code>COR_FT</code> (<code>"true"</code>/<code>"false"</code>), <code>COR_SET</code> (<code>"set"</code>/<code>"unset"</code>)</td></tr>
+  <tr><td>corLinux.h</td><td>the Linux calls the cor-libs use, on macOS too - on Linux only the system's own headers. On macOS: <code>epoll_*</code> on kqueue (one event per fd and wait, <code>EPOLLET</code>/<code>EPOLLONESHOT</code> as <code>EV_CLEAR</code>/<code>EV_ONESHOT</code>), <code>eventfd</code> on a pipe (<code>corEventfdSignal</code>, <code>corEventfdClose</code>), <code>accept4</code>, <code>sendfile</code>, <code>pipe2</code>, <code>socket</code> and <code>close_range</code> with Linux's flags, <code>MSG_NOSIGNAL</code> as 0. Included after the system headers</td></tr>
   <tr><td>CorErrorStack.h</td><td>a stack of errors, each with file, line, function, code, title, where and detail, printed with <code>corErrorFlushToScreen</code></td></tr>
 </table>
 
@@ -170,7 +176,8 @@ hex, ASCII and integer converters.</p>
   <li><a href="https://github.com/SEAMWARE-cor/corBase" target="_blank" rel="noopener"><b>SEAMWARE-cor/corBase</b><span>the repository</span></a></li>
   <li><a href="#docs/cor-libs"><b>The cor libraries</b><span>the stack it is the bottom of</span></a></li>
 </ul>
-<p>It depends on the C library, pthreads, <code>libm</code> and <code>librt</code> only. Every other library of
+<p>It builds on Linux and macOS (c³ runs there, coraine does not; <code>corLinux.h</code> above). It depends on the
+C library, pthreads, <code>libm</code> and <code>librt</code> only (no <code>librt</code> on macOS). Every other library of
 the stack uses it - at least for <code>COR_LIB_*</code> - and coraine uses it directly: its log wiring, its
 daemon mode, its CPU and memory budgets, the coroutines of its HTTP and cor:// servers.</p>
 </article>

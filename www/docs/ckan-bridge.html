@@ -155,8 +155,9 @@ broker when it opens the plugin), nothing else.</p>
 make BUILD=release
 make contract         <span class="c"># does src/ckanRegister.c still satisfy BridgeDriver.h?</span>
 make install          <span class="c"># to /opt/seamware/plugins/bridge (PLUGIN_DIR=...)</span></pre>
-<p>The corLibs umbrella clones it and does not build it; <a href="#docs/building/coraine-build">coraine-build</a>
-<code>--bridges ckan</code> does. It needs a broker with DataChannels.</p>
+<p>The corLibs umbrella builds it with the other bridges, and the coraine image carries <code>ckan.so</code>;
+<a href="#docs/building/coraine-build">coraine-build</a> <code>--bridges ckan</code> builds it too. It needs a broker
+with DataChannels.</p>
 
 <h2 id="tests">Tests</h2>
 <p><code>make test</code> runs without the internet: <code>test/funcTests/tools/ckanMock.py</code> is the portal (port

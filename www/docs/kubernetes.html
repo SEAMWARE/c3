@@ -8,7 +8,7 @@ a StatefulSet.</p>
 
 <h2 id="image">The image</h2>
 <p><code>quay.io/seamware/coraine:&lt;tag&gt;</code> - one immutable tag per merge to <code>main</code>:
-<code>0.6.0</code> for a release, <code>0.6.0-&lt;date&gt;-&lt;commit&gt;</code> for a merge. There is no
+<code>0.8.0</code> for a release, <code>0.8.0-post-&lt;date&gt;-&lt;commit&gt;</code> for a merge after 0.8.0. There is no
 <code>latest</code> tag: name the tag you tested.</p>
 <ul>
   <li><b>Multi-arch</b> - linux/amd64 and linux/arm64 under the same tag; <code>&lt;tag&gt;-amd64</code> and
@@ -140,7 +140,7 @@ spec:
     spec:
       containers:
         - name: coraine
-          image: quay.io/seamware/coraine:0.6.0
+          image: quay.io/seamware/coraine:0.8.0
           args:
             - --database
             - mongoc
@@ -204,7 +204,7 @@ spec:
       terminationGracePeriodSeconds: 120
       containers:
         - name: coraine
-          image: quay.io/seamware/coraine:0.6.0
+          image: quay.io/seamware/coraine:0.8.0
           args:
             - --database
             - corDB

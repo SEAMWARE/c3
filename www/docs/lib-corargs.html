@@ -41,9 +41,20 @@ static CorArg kargV[] =
   <tr><td><code>CorArgLong</code>, <code>CorArgULong</code></td><td><code>long long</code>, <code>unsigned long long</code></td><td><code>CorArgInt64</code>, <code>CorArgUInt64</code></td></tr>
   <tr><td><code>CorArgFloat</code></td><td><code>float</code></td><td></td></tr>
   <tr><td><code>CorArgString</code></td><td><code>char*</code> - pointed at the argument, not copied</td><td></td></tr>
+  <tr><td><code>CorArgDuration</code></td><td><code>int</code> - seconds</td><td></td></tr>
 </table>
 <p>An integer is decimal, or hexadecimal (<code>0x1F</code>, <code>H'1F</code>), octal (<code>O'17</code>) or binary
 (<code>B'101</code>). The whole text must be the number: <code>12x</code> is refused, not read as 12.</p>
+<p>A <code>CorArgDuration</code> is a <code>CorArgInt</code> of seconds - default, <code>min</code> and <code>max</code>
+in seconds too - whose value can also be an ISO 8601 duration, on the command line and in the environment alike:
+<code>3600</code>, <code>PT30S</code>, <code>PT15M</code>, <code>PT12H</code>, <code>P1D</code>, <code>P2W</code>,
+<code>P1DT12H30M</code>. The form is <code>P[nW][nD][T[nH][nM][nS]]</code>: whole numbers, the designators in that
+order, upper or lower case. Years and months are refused - they have no fixed length (<code>P1M</code> is a month,
+a minute is <code>PT1M</code>). The extended usage shows the type <code>Duration</code> and the default as a
+duration, and a value outside the limits is refused with them as durations (<code>Allowed range: PT1M-P365D</code>).
+<code>bool corArgsDurationParse(const char* text, long long* secondsP, const char** whyP)</code> and <code>char* corArgsDurationText(long long seconds, char* buf, int bufSize)</code>
+(<code>corArgs/corArgsDuration.h</code>) are the conversions themselves. <code>CorArgDuration</code> comes after
+<code>CorArgEnd</code> in the enum, so a plugin built against an older header keeps working.</p>
 <div class="g-callout warn">
 <p><b>Limits are pointers too.</b> <code>NULL</code> as <code>min</code> is the number 0, not "no limit": an
 <code>int</code> option with <code>min</code> <code>NULL</code> refuses <code>-1</code>. Write

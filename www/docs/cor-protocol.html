@@ -163,16 +163,16 @@ snapshot or log block keeps tables of its own, so it can be read alone.</p>
 <h2 id="numbers">Numbers</h2>
 <p>Three <code>corDB</code> brokers chained A -&gt; B -&gt; C, a GET on A - every request crosses both hops twice; 16
 connections; each broker on two cores, the built-in server, the release build with PGO, deep idle states, two runs
-(2026-10-02):</p>
+(2026-11-19, main <code>ae9645b4</code>):</p>
 <div class="g-scroll">
 <table class="gtable">
   <tr><th>Entity</th><th>Mode</th><th>req/s</th><th>p99</th></tr>
-  <tr><td>4 attributes</td><td>HTTP all the way</td><td>42,992-44,418</td><td>0.85-2.23 ms</td></tr>
-  <tr><td>4 attributes</td><td>cor:// between the brokers, HTTP client</td><td>79,991-80,764</td><td>333-346 µs</td></tr>
-  <tr><td>4 attributes</td><td><b>cor:// all the way</b></td><td><b>91,490-91,945</b></td><td><b>235-237 µs</b></td></tr>
-  <tr><td>20 attributes</td><td>HTTP all the way</td><td>24,415-25,127</td><td>1.26-1.30 ms</td></tr>
-  <tr><td>20 attributes</td><td>cor:// between the brokers, HTTP client</td><td>39,703-40,871</td><td>784-810 µs</td></tr>
-  <tr><td>20 attributes</td><td><b>cor:// all the way</b></td><td><b>50,988-53,642</b></td><td><b>398-402 µs</b></td></tr>
+  <tr><td>4 attributes</td><td>HTTP all the way</td><td>40,718-40,934</td><td>1.44-2.19 ms</td></tr>
+  <tr><td>4 attributes</td><td>cor:// between the brokers, HTTP client</td><td>76,319-76,453</td><td>415-429 µs</td></tr>
+  <tr><td>4 attributes</td><td><b>cor:// all the way</b></td><td><b>86,930-90,067</b></td><td><b>242-253 µs</b></td></tr>
+  <tr><td>20 attributes</td><td>HTTP all the way</td><td>24,720-25,376</td><td>1.27-1.30 ms</td></tr>
+  <tr><td>20 attributes</td><td>cor:// between the brokers, HTTP client</td><td>35,200-40,809</td><td>0.90-1.90 ms</td></tr>
+  <tr><td>20 attributes</td><td><b>cor:// all the way</b></td><td><b>46,813-48,306</b></td><td><b>424-446 µs</b></td></tr>
 </table>
 </div>
 <p>The HTTP client is wrk; "all the way" is <code>corRequest</code> in its load mode.</p>

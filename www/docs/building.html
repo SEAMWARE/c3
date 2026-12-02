@@ -19,7 +19,9 @@ coraine, to run it where no image suits, or to compile out the features a deploy
 </table>
 <div class="g-callout">
 <p><b>The mongo-c v2 driver is the most common build snag.</b> Without MongoDB, build without it -
-<code>cmake -DCOR_FEATURE_MONGOC=OFF</code> - and run the broker with <code>--database corDB</code>.</p>
+<code>cmake -DCOR_FEATURE_MONGOC=OFF</code> (<code>coraine-build --features MONGOC=OFF</code>): the broker then runs
+corDB, its <code>--database</code> default. The other way round, <code>make release COR_WITH_CORDB=0</code>
+(<code>--features CORDB=OFF</code>) builds mongoc alone, without the corDB repository.</p>
 </div>
 
 <h2 id="libs"><span class="g-n">2</span>Clone and build the libraries</h2>
@@ -50,16 +52,20 @@ SIGSEGV within seconds.</p>
 
 <h2 id="check"><span class="g-n">4</span>Check what the binary carries</h2>
 <pre>coraine --version            <span class="c"># without starting it</span>
-<span class="o">coraine 0.6.0
+<span class="o">coraine 0.8.0
 features: SUBSCRIPTIONS=1 REGISTRATIONS=1 GEOQ=1 CONTEXT_HOSTING=1 MONGOC=1 ...
-httpServer: mhd</span>
+httpServer: mhd
+httpServers: mhd
+optimize: speed
+plugins: db=corDB,mongoc,ramDB troe=corDB,mongoc,none,ramDB,timescale api=admin auth=fdsc,oidc bridges=cep,loopback,modbus,mqtt transports=ws</span>
 curl localhost:1026/build    <span class="c"># a running broker</span></pre>
 <p><code>GET /build</code> answers with three kinds of fact, fixed at three different moments: the
 <code>features</code> compiled in (at the build), the <code>plugins</code> built against the ones
 <code>loaded</code> (at start-up, from a directory the binary does not own), and the <code>runtime</code>
 settings that change what a client gets (at a restart) - a broker with <code>REGISTRATIONS</code> compiled in
 and <code>--distributed</code> off accepts registrations and forwards nothing, and this is the one place both
-show. It is not under <code>/admin</code>: the admin API is itself a feature a build can leave out.
+show; <code>plugins.found</code> lists the plugins it would find and take, as <code>coraine -V</code>'s
+<code>plugins:</code> line does. It is not under <code>/admin</code>: the admin API is itself a feature a build can leave out.
 <code>GET /version</code> is product, version and the linked libraries' commits.</p>
 
 <h2 id="make">The make targets</h2>
@@ -95,13 +101,17 @@ coraine --database corDB</pre>
   <tr><td>--tune &lt;workload&gt;</td><td>profile-guided, trained on <b>your</b> workload, and the knobs measured on it; the best are kept in <code>&lt;dir&gt;/install/etc/tune.env</code></td></tr>
   <tr><td>--debug</td><td><code>-g</code>, not optimised, traces compiled in (<code>--traceLevels</code> works) - for reproducing a problem report, not for production</td></tr>
   <tr><td>--features &lt;list&gt;</td><td>comma-separated <code>NAME=ON|OFF</code>, the name without <code>COR_FEATURE_</code> - <a href="#docs/building/features">the switches</a></td></tr>
-  <tr><td>--http-server &lt;s&gt;</td><td><code>mhd</code> (libmicrohttpd, the default) or <code>builtin</code> (corHttp) - <a href="#docs/building/http-server">below</a>; <code>builtin</code> not with <code>--pgo</code> / <code>--tune</code> yet</td></tr>
-  <tr><td>--bridges &lt;list&gt;</td><td>the bridge plugins to build: <code>mqtt</code>, <code>modbus</code>, <code>dds</code>, <code>ckan</code>, <code>opcua</code>, or <code>none</code> (default <code>mqtt,modbus</code>). One whose libraries are not installed stops the build and says so</td></tr>
+  <tr><td>--http-server &lt;s&gt;</td><td><code>mhd</code> (libmicrohttpd, the default), <code>builtin</code> (corHttp) or <code>both</code> (the broker running one, <code>--httpServer</code>) - <a href="#docs/building/http-server">below</a>; <code>--pgo</code> / <code>--tune</code> take <code>mhd</code> only. <code>--list-http-servers</code> lists what the source can build</td></tr>
+  <tr><td>--optimize &lt;o&gt;</td><td><code>speed</code> (the default) or <code>size</code>: what the broker's defaults spend RAM on - <a href="#docs/building/optimize">below</a></td></tr>
+  <tr><td>--bridges &lt;list&gt;</td><td>the bridge plugins to build: <code>mqtt</code>, <code>modbus</code>, <code>dds</code>, <code>ckan</code>, <code>opcua</code>, <code>aas</code>, or <code>none</code> (default <code>mqtt,modbus</code>). One whose libraries are not installed stops the build and says so</td></tr>
   <tr><td>--list-bridges</td><td>every bridge, whether it can be built here and why not (<code>--json</code>: a JSON array)</td></tr>
   <tr><td>--list-features</td><td>every feature switch, its default and what it is; with <code>--json</code> also its group and what it <code>requires</code></td></tr>
   <tr><td>--name &lt;exe&gt;</td><td>the broker's executable name (default <code>coraine</code>) - a broker built for one role named after it. 1-64 of <code>A-Z a-z 0-9 . _ -</code>, starting with a letter or a digit; not <code>coraine-import</code></td></tr>
   <tr><td>--source &lt;file&gt;</td><td>the source tarball (default: the one <code>coraine-dev</code> installs)</td></tr>
   <tr><td>--source &lt;dir&gt;</td><td>a directory of git clones, side by side as <code>bootstrap.sh</code> clones them: coraine at its checked-out commit, each library at <code>origin/main</code> (<code>LIBS_REF=HEAD</code>: the branch each clone has checked out). Committed trees only; <code>coraine-dev</code> is not needed</td></tr>
+  <tr><td>--ref &lt;repo&gt;=&lt;ref&gt;</td><td>with <code>--source &lt;dir&gt;</code>: a branch, tag or commit of one clone instead, once per repository; <code>MANIFEST.txt</code> in <code>&lt;dir&gt;</code> names the ref and commit of each</td></tr>
+  <tr><td>--image &lt;name&gt;</td><td>the build as a container image too, laid out as the published image (same entrypoint and healthcheck), with docker or podman; Debian and Ubuntu only. 67 MiB for the default bridges, 39.7 MiB of it the base image</td></tr>
+  <tr><td>--image-file</td><td>with <code>--image</code>: the image saved as <code>&lt;dir&gt;/image.tar.gz</code> too, for <code>docker load -i</code> on a machine without a registry (66 MiB)</td></tr>
 </table>
 </div>
 
@@ -115,6 +125,7 @@ coraine --database corDB</pre>
   <tr><td><code>dds</code></td><td>eProsima Fast DDS and the DDS Enabler - <a href="#docs/dds">DDS</a></td><td>+23.6 MiB - five times the broker</td></tr>
   <tr><td><code>ckan</code></td><td>no library</td><td>+0.03 MiB</td></tr>
   <tr><td><code>opcua</code></td><td>open62541 1.4 (<code>libopen62541-1.4-dev</code>: Ubuntu 26.04, Debian 13 - Ubuntu 24.04 has none)</td><td>+9.1 MiB</td></tr>
+  <tr><td><code>aas</code></td><td>OpenSSL, which the broker links already - a prototype, an AAS server's shells and submodels as AssetChannels</td><td>+0.07 MiB <span class="muted">(2026-11-22)</span></td></tr>
 </table>
 
 <h2 id="features">Compiling features out</h2>
@@ -155,6 +166,8 @@ build (<code>GEOQ</code>: 2026-10-14). A stripped file grows in 4 KiB pages, so 
   <tr><td>DATA_CHANNELS</td><td>no DataChannels: a <code>dataChannels</code> section is warned about and ignored, <code>GET /ngsi-ld/v1/dataChannels</code> answers 501, the CKAN bridge is not offered</td><td>-14,720 bytes</td></tr>
   <tr><td>CHANNEL_STATUS_IN</td><td>no <code>BridgeBroker.channelStatusIn</code> (bridge ABI 12): a Channel the plugin refuses shows the broker's own reason, not the plugin's</td><td>-576 bytes</td></tr>
   <tr><td>CHANNEL_CHECKS</td><td>no <code>BridgeDriver.payloadCheck</code> (bridge ABI 13): no client write to a mapped attribute is checked by the bridge plugin, and <code>payloadsRefused</code> is not shown</td><td>-5,821 bytes</td></tr>
+  <tr><td>ASSET_CHANNELS</td><td>no AssetChannels: an <code>assetChannels</code> section is warned about and ignored, <code>GET /ngsi-ld/v1/assetChannels</code> answers 501</td><td>-22,063 bytes</td></tr>
+  <tr><td>ASSET_CHANNEL_SERVICES</td><td>an AssetChannel's operations are not made Service Registrations of their entities - one is made by hand, if at all</td><td>-7,751 bytes</td></tr>
   <tr><td>CHANNEL_WRITE_BACK</td><td>no write-back: <code>"channelDirection": "both"</code> is warned about and the channel skipped. Off by itself only when none of the channel switches it serves is on - <code>requiresAny</code></td><td>-25,048 bytes</td></tr>
   <tr><td>ADMIN_CONFIG</td><td><code>GET /admin/config</code> answers 501. Off by itself when <code>ADMIN_API</code> is</td><td>-1,528 bytes</td></tr>
   <tr><td>BRIDGE_INVENTORY</td><td><code>GET /admin/bridges/{bridge}/inventory</code> (bridge ABI 14 <code>BridgeDriver.inventory</code>) answers 501. Off by itself when <code>ADMIN_API</code> is</td><td>-1,361 bytes</td></tr>
@@ -168,8 +181,15 @@ build (<code>GEOQ</code>: 2026-10-14). A stripped file grows in 4 KiB pages, so 
   <tr><td>ADMIN_API</td><td><code>admin.so</code> not built; <code>METRICS</code>, <code>ADMIN_CONFIG</code> and <code>BRIDGE_INVENTORY</code> go with it</td><td>-40 KiB</td></tr>
   <tr><td>METRICS</td><td>no <code>/admin/metrics</code>, <code>/metrics</code>. Off by itself when <code>ADMIN_API</code> is</td><td>-17 KiB</td></tr>
   <tr><td>HEALTH</td><td>no <code>--healthPort</code> - <a href="#docs/kubernetes">Kubernetes</a></td><td>-8 KiB</td></tr>
+  <tr><td>LOG_LINES</td><td>no log kept in memory, no <code>--logLines</code>: <code>/admin/log/lines</code> answers 501</td><td></td></tr>
+  <tr><td>LOG_TRIM</td><td>the log file is never trimmed, no <code>--logTrim*</code>, zlib not linked: <code>/admin/log/trim</code> and <code>/admin/log/trimmed</code> answer 501</td><td></td></tr>
+  <tr><td>PROBES</td><td><code>GET /admin/probes</code> - what the code decided, for the functional tests - answers 501</td><td>-368 bytes of the broker</td></tr>
   <tr><td colspan="3" class="muted">Stores and tools</td></tr>
-  <tr><td>MONGOC</td><td><code>mongoc.so</code> not built and its libraries not loaded; run <code>--database corDB</code></td><td>-6.8 MiB</td></tr>
+  <tr><td>MONGOC</td><td><code>mongoc.so</code> not built and its libraries not loaded; <code>--database</code> defaults to <code>corDB</code>, and <code>--database mongoc</code> is refused whatever <code>mongoc.so</code> the plugin directory holds</td><td>-6.8 MiB</td></tr>
+  <tr><td>CORDB</td><td>the corDB repository not built: no <code>--database corDB</code> or <code>ramDB</code>, no <code>--troe corDB</code> or <code>ramDB</code>; at least one of <code>MONGOC</code> and <code>CORDB</code> stays on. Not with <code>--pgo</code> / <code>--tune</code> (their training runs corDB)</td><td>-2.1 MiB</td></tr>
+  <tr><td>TROE_CORDB</td><td>corDB built without its history: no <code>--troe corDB</code>. Off by itself when <code>CORDB</code> is</td><td>-20 KiB</td></tr>
+  <tr><td>TROE_TIMESCALE</td><td><code>timescale.so</code> not built: no <code>--troe timescale</code>, and libpq, Kerberos and LDAP not loaded</td><td>-2.3 MiB</td></tr>
+  <tr><td>TROE_MONGOC</td><td>the history plugin <code>troe/temporal/mongoc.so</code> not built: no <code>--troe mongoc</code>. It loads no library the store's <code>mongoc.so</code> does not (coraine after 0.8.0)</td><td>-92 KiB</td></tr>
   <tr><td>Q_PREFILTER</td><td><code>mongoc</code>: every <code>q</code> value term reads the collection; storage format 1 - <a href="#docs/database-indexes">Database indexes</a></td><td></td></tr>
   <tr><td>DB_INDEXES</td><td>no declared indexes: no <code>--dbValueIndexes</code>, <code>/admin/indexes</code> answers 501</td><td></td></tr>
   <tr><td>MIGRATE</td><td><code>coraine-import</code> not built - <a href="#docs/migration">Migration</a>. The broker carries no import code either way</td><td>-1.3 MiB</td></tr>
@@ -228,6 +248,22 @@ workstation: <code>~/git/corLibs/tools/mhd/mhdBuild.sh --sudo</code> (to <code>/
 distribution's <code>libmicrohttpd-dev</code> works as well - but 1.0.4 and 1.0.5 fixed HTTP request smuggling
 (CWE-444): a release before 1.0.5 is not one to put behind a gateway.</p>
 </div>
+
+<h2 id="optimize">Speed or size: <code>COR_OPTIMIZE</code></h2>
+<pre>make release COR_OPTIMIZE=speed    <span class="c"># the default</span>
+make release COR_OPTIMIZE=size     <span class="c"># RAM before throughput: small hardware, low request rates</span></pre>
+<p>From a package: <code>coraine-build --optimize size</code>. <code>coraine --version</code> prints
+<code>optimize:</code>, and a running broker reports <code>build.optimize</code> on <code>GET /build</code>. A size build
+changes one default: one malloc arena for the process instead of glibc's one per thread (<code>MALLOC_ARENA_MAX</code>,
+when set, still decides). The worker pool is the same in both.</p>
+<table class="gtable">
+  <tr><th>RSS of the broker, 4 cores, 100&nbsp;000 entities created in batches of 1000</th><th>speed</th><th>size</th></tr>
+  <tr><td><code>mongoc</code> (the store another process)</td><td>198 MB</td><td><b>27 MB</b></td></tr>
+  <tr><td><code>corDB</code> (the entities in the broker)</td><td>182 MB</td><td>173 MB</td></tr>
+</table>
+<p>What it costs, the same machine: with <code>mongoc</code> 0-3&nbsp;% of the requests; with <code>corDB</code> up to
+17&nbsp;% of the creates and 31&nbsp;% of batch deletes at 50 connections - one arena is one lock for every thread's
+<code>malloc</code>.</p>
 
 <h2 id="pgo">Profile-guided and tuned builds</h2>
 <p><code>make pgo</code> (<code>coraine-build --pgo</code>) builds the broker and its libraries instrumented,

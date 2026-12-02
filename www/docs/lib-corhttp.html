@@ -5,12 +5,15 @@
 <p class="lead"><a href="https://github.com/SEAMWARE-cor/corHttp" target="_blank" rel="noopener">corHttp</a> is an HTTP/1.1 server and nothing else: it accepts connections, parses requests in place and writes
 responses. A request reaches one callback with its method, path, query, headers and body; routing, JSON and
 everything else belong to the caller. It is the HTTP server of a coraine built with
-<code>COR_HTTP_SERVER=builtin</code>, and depends on corAlloc, corBase and libc only.</p>
+<code>COR_HTTP_SERVER=builtin</code>, or with <code>both</code> and run with <code>--httpServer builtin</code>, and depends
+on corAlloc, corBase and libc only. It builds on Linux and macOS (epoll, eventfd, <code>accept4</code> and
+<code>sendfile</code> through corBase's <code>corLinux.h</code> - kqueue and a pipe on macOS).</p>
 
 <h2 id="model">The model</h2>
 <ul>
   <li><b>A server is one loop on one thread.</b> <code>corHttpServe()</code> runs an edge-triggered epoll loop until
-  <code>corHttpStop()</code>: every accept and every read loops until <code>EAGAIN</code>. One thread per server means
+  <code>corHttpStop()</code> - a stop that comes before the loop has started included: <code>corHttpServe()</code> then
+returns at once. Every accept and every read loops until <code>EAGAIN</code>. One thread per server means
   no lock on its connection pool, and no two writers on one socket.</li>
   <li><b>Several loops on one port.</b> More cores take more servers. <code>corHttpAcceptShare()</code> makes the first
   of a group accept every connection and deal them out in turn - itself included - through a queue and an eventfd of
@@ -20,8 +23,10 @@ everything else belong to the caller. It is the HTTP server of a coraine built w
   <code>SO_REUSEPORT</code>: a second server on a taken port fails (<code>EADDRINUSE</code>).
   <code>corHttpInitOptions()</code> takes a <code>CorHttpListenOptions</code> - <code>bindAddress</code> (one numeric
   IPv4 or IPv6 address, not a host name), <code>reusePort</code>, <code>noListener</code>.</li>
-  <li><b>Connections are pooled</b>, allocated at <code>corHttpInit()</code> - each with an 8 KiB read buffer and an
-  8 KiB inline per-request allocator (<code>connP-&gt;alloc</code>) - and reused. A read buffer grows by doubling when a
+  <li><b>Connections are pooled</b>: the pool is one allocation reserved at <code>corHttpInit()</code>, and a slot - with
+  an 8 KiB read buffer and an 8 KiB inline per-request allocator (<code>connP-&gt;alloc</code>) - is set up the first time
+  a connection needs it, then reused. An idle server touches only the slots it has used (in coraine with 4 loops,
+  idle RSS 8.0 MiB against 16.1 with every slot set up at start, and the first answer 3-4 ms sooner). A read buffer grows by doubling when a
   request needs it, up to <code>maxRequestSize</code>, and is never shrunk. With the pool exhausted a new connection
   is closed at once. <code>TCP_NODELAY</code> is set on every accepted socket.</li>
 </ul>
@@ -47,6 +52,9 @@ using a bare LF, the line's terminator - so a parse that ran on half a request c
   <li>A body is framed by <code>Content-Length</code>; a chunked request body is not decoded.</li>
   <li><code>Expect: 100-continue</code> is answered once, when the headers are in and the body is not.</li>
   <li>An HTTP/1.0 request, or <code>Connection: close</code>, ends the connection after its response.</li>
+  <li>Writes are <code>send(MSG_NOSIGNAL)</code>: a peer gone fails the write with <code>EPIPE</code> instead of raising
+  <code>SIGPIPE</code>, whose default action would end the process (on macOS, which has no such flag, the process
+  ignores <code>SIGPIPE</code>).</li>
   <li>A request that does not parse is a 400 from the engine. The engine's own answers - 400, 413, 431 - never reach
   the callback, and no <code>doneCb</code> fires for them.</li>
 </ul>
@@ -88,7 +96,7 @@ static void request(CorHttpConn* connP)
 int main(void)
 {
   signal(SIGINT,  onSignal);
-  signal(SIGPIPE, SIG_IGN);                    <span class="c">// a peer that vanishes mid-write is not fatal</span>
+  signal(SIGPIPE, SIG_IGN);                    <span class="c">// macOS: a peer that vanishes mid-write is not fatal (Linux: MSG_NOSIGNAL)</span>
 
   if (corHttpInit(&amp;server, 8080, 64, request) != CorHttpOk)   <span class="c">// 64 connections</span>
     return 1;
@@ -163,12 +171,14 @@ socket is the caller's from then on, to read, write and close.</p>
 </ul>
 
 <h2 id="in-coraine">In coraine</h2>
-<p>corHttp is one of corRest's two HTTP backends; exactly one is in a build, chosen at compile time, and everything
+<p>corHttp is one of corRest's two HTTP backends. A build carries one of them or both
+(<code>COR_HTTP_SERVER=both</code>), and with both <code>--httpServer</code> picks the one run at start; everything
 above the backend - the service table, the dispatch, the worker pool, the response headers - is the same either way
 (<a href="#docs/lib-correst">corRest</a>, <a href="#docs/building/http-server">Choosing the HTTP server</a>).</p>
 <pre>cmake -DCOR_HTTP_SERVER=builtin ..           <span class="c"># coraine with corHttp</span>
 make -C ../corRest COR_HTTP_SERVER=builtin   <span class="c"># corRest's own make takes the same variable; mhd is the default</span>
-coraine -V                                   <span class="c"># httpServer: builtin</span></pre>
+cmake -DCOR_HTTP_SERVER=both ..              <span class="c"># both; coraine --httpServer builtin runs corHttp</span>
+coraine -V                                   <span class="c"># httpServer: builtin (httpServers: mhd builtin with both)</span></pre>
 <div class="g-scroll">
 <table class="gtable">
   <tr><th></th><th>corHttp (<code>builtin</code>)</th><th>libmicrohttpd (<code>mhd</code>, the default)</th></tr>
@@ -177,7 +187,7 @@ coraine -V                                   <span class="c"># httpServer: built
   <tr><td>Request size</td><td><code>--maxRequestSize</code> + 64 KiB is corHttp's <code>maxRequestSize</code>; the body past <code>--maxRequestSize</code> is refused at the announcement by corRest (413)</td><td>the same 413 from corRest</td></tr>
   <tr><td>A request that can wait</td><td>a coroutine of its loop, else a worker</td><td>a worker</td></tr>
   <tr><td>The post-response phase</td><td>inline, a coroutine or a worker - the application's hooks decide</td><td>the libmicrohttpd I/O thread that completed the request</td></tr>
-  <tr><td>TLS</td><td>none - asked for, corRest refuses to start</td><td>yes (a test receiver; not the broker)</td></tr>
+  <tr><td>TLS</td><td>none - asked for, corRest refuses to start</td><td>yes - the broker's <code>--https</code></td></tr>
   <tr><td>A second listener (<code>corRestListen</code>)</td><td>refused - one listener</td><td>yes</td></tr>
   <tr><td>Upgrade, streamed responses</td><td>yes</td><td>yes</td></tr>
   <tr><td>Linked</td><td><code>libcorHttp.a</code>, statically</td><td><code>libmicrohttpd</code>, a shared library</td></tr>

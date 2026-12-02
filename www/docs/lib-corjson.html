@@ -99,7 +99,8 @@ void corJsonRender(CorJson* corJsonP, CorNode* nodeP, char* buf);</pre>
 </table>
 <div class="g-callout warn">
 <p><b>The renderers take no buffer size.</b> They write as much as the tree needs: size the buffer first with the
-matching <code>...RenderSize</code> function, plus one for the terminating zero, as coraine does:</p>
+matching <code>...RenderSize</code> function, plus one for the terminating zero, as coraine does. The size is a
+bound, not the exact length: a float counts as the most it can print, so the text may be shorter.</p>
 <pre>char* text = (char*) malloc(corJsonFastRenderSize(treeP) + 1);
 corJsonFastRender(treeP, text);</pre>
 </div>

@@ -2,7 +2,8 @@
 <!-- docs/cormcp.html - a guide of the Documentation page, loaded into it (docs.js) -->
 <article class="guide">
 <h1>corMcp - an MCP server for NGSI-LD brokers</h1>
-<p class="lead"><a href="https://github.com/SEAMWARE-cor/corMcp" target="_blank" rel="noopener">corMcp</a> gives an AI model read access to an NGSI-LD context broker through the
+<p class="lead"><a href="https://github.com/SEAMWARE-cor/corMcp" target="_blank" rel="noopener">corMcp</a> gives an AI model read access to an NGSI-LD context broker - its data and, on coraine, the broker itself: health,
+configuration, why a subscription does not notify - through the
 <a href="https://modelcontextprotocol.io" target="_blank" rel="noopener">Model Context Protocol</a>: the model asks in
 tools - "the vehicles faster than 90 km/h near Sol" - and corMcp makes the NGSI-LD requests,
 <code>GET /entities?type=Vehicle&amp;q=speed&gt;90&amp;georel=...</code>. It works with any NGSI-LD broker over
@@ -17,10 +18,12 @@ request to the broker and gives the answer back, shaped for a model.</p>
   <li><b>One session, one broker.</b> A session is bound to one broker, one tenant, one <code>@context</code> and one
   token, all chosen when corMcp is started. No tool takes a tenant or an <code>@context</code>: the model cannot reach
   a tenant the user did not choose. Another tenant is another corMcp, which only the user starts.</li>
-  <li><b>Read-only.</b> Every tool is a <code>GET</code>; each is announced with <code>readOnlyHint: true</code> and
-  <code>openWorldHint: false</code>. Nothing a model asks for changes the broker.</li>
-  <li><b>Any broker.</b> Only the NGSI-LD API (<a href="https://www.etsi.org/deliver/etsi_ts/104100_104199/104175/01.01.01_60/ts_104175v010101p.pdf" target="_blank" rel="noopener">ETSI TS 104 175</a>) at <code>&lt;broker&gt;/ngsi-ld/v1</code>; a tool whose
-  API the broker lacks (a broker with no temporal API) answers the broker's error.</li>
+  <li><b>Read-only.</b> Every tool reads; each is announced with <code>readOnlyHint: true</code> and
+  <code>openWorldHint: false</code>. Nothing a model asks for changes the broker - <code>dry_run_rule</code>'s
+  <code>POST</code> to corCep only replays rules, and writes nothing.</li>
+  <li><b>Any broker.</b> The data tools use only the NGSI-LD API (<a href="https://www.etsi.org/deliver/etsi_ts/104100_104199/104175/01.01.01_60/ts_104175v010101p.pdf" target="_blank" rel="noopener">ETSI TS 104 175</a>) at <code>&lt;broker&gt;/ngsi-ld/v1</code>; a tool whose
+  API the broker lacks (a broker with no temporal API) answers the broker's error. The tools about the broker itself read coraine's admin API; another broker
+  answers 404, and the tool says the admin API is not there.</li>
 </ul>
 
 <h2 id="build">Building and installing</h2>
@@ -29,17 +32,19 @@ request to the broker and gives the answer back, shaped for a model.</p>
 <code>corJson</code>, <code>corTree</code>, <code>corArgs</code>, <code>corLog</code>, <code>corAlloc</code> and
 <code>corBase</code>, and OpenSSL and zlib.</p>
 <pre>for r in corBase corLog corAlloc corArgs corTree corJson corRest corMcp; do
-  git clone https://github.com/SEAMWARE/$r
+  git clone https://github.com/SEAMWARE-cor/$r
 done
 for r in corBase corLog corAlloc corArgs corTree corJson corRest; do make -C $r; done
 cd corMcp
 make                  <span class="c"># ./corMcp</span>
 make install          <span class="c"># /usr/local/bin/corMcp (PREFIX=..., DESTDIR=...)</span></pre>
 <p><code>COR_LIBS=&lt;dir&gt;</code> for Cor-Libs checked out elsewhere; <code>BUILD=debug</code> for
-<code>-g -O0</code>.</p>
+<code>-g -O0</code>. On macOS the makefile builds with clang and Homebrew's OpenSSL (<code>OPENSSL=&lt;prefix&gt;</code>
+for another).</p>
 
 <h2 id="options">Options</h2>
-<pre>corMcp --broker http://localhost:1026 [--tenant T] [--context URL] [--token-env VAR] [--limit-max N]</pre>
+<pre>corMcp --broker http://localhost:1026 [--tenant T] [--context URL] [--token-env VAR] [--limit-max N] [--docs dir:file.md]
+       [--rules-tenant T] [--cep URL]</pre>
 <div class="g-scroll">
 <table class="g-opts">
   <tr><th>Option</th><th>What it does</th></tr>
@@ -53,6 +58,17 @@ make install          <span class="c"># /usr/local/bin/corMcp (PREFIX=..., DESTD
   <tr><td>--token-env, -te &lt;var&gt;<span class="env">CORMCP_TOKEN_ENV</span></td><td>the environment variable that
   holds a bearer token, sent as <code>Authorization: Bearer</code>. The token itself is never a command-line argument;
   a variable that is not set stops the start</td></tr>
+  <tr><td>--docs, -d &lt;paths&gt;<span class="env">CORMCP_DOCS</span></td><td>Markdown the model may search and
+  read (<code>search_docs</code>, <code>read_doc</code>): directories (their <code>.md</code> files, and one level of
+  subdirectories) and files, <code>:</code>-separated - coraine's <code>doc/</code>, its <code>CHANGELOG.md</code> and
+  <code>changelog.d/</code>, a knowledge base. A file given by itself is named with its directory
+  (<code>coraine/CHANGELOG.md</code>). Without it, the two tools are not listed</td></tr>
+  <tr><td>--rules-tenant, -rt &lt;tenant&gt;<span class="env">CORMCP_RULES_TENANT</span></td><td>the tenant corCep's
+  Rule entities are in - <code>list_rules</code> reads them there; default <code>cep</code></td></tr>
+  <tr><td>--cep &lt;url&gt;<span class="env">CORMCP_CEP</span></td><td>corCep's base URL
+  (<code>http://host:7602</code>): <code>dry_run_rule</code> replays rules on its <code>POST /dry-run</code>, with the
+  user's token (corCep <code>--jwks</code>, the editor role). Without it, <code>dry_run_rule</code> says it
+  cannot</td></tr>
   <tr><td>--limit-max, -lm &lt;n&gt;<span class="env">CORMCP_LIMIT_MAX</span></td><td>the largest <code>limit</code> a
   tool call may ask for, 1 - 1000 (default 100; another value: corMcp does not start); a tool call asking for more
   gets this many</td></tr>
@@ -63,6 +79,7 @@ variable set to a value the option does not take stops corMcp all the same. <cod
 <code>-U</code> with their environment variables and defaults.</p>
 
 <h2 id="tools">The tools</h2>
+<h3 id="tools-data">The data</h3>
 <div class="g-scroll">
 <table class="gtable">
   <tr><th>Tool</th><th>NGSI-LD request</th><th>For</th></tr>
@@ -93,6 +110,70 @@ variable set to a value the option does not take stops corMcp all the same. <cod
   <code>csf</code>, <code>limit</code>, <code>offset</code> - NGSI-LD wants at least one filter (§ 5.10.2.4)</td></tr>
 </table>
 </div>
+
+<h3 id="tools-broker">The broker itself</h3>
+<p>About the broker, not its data - read from coraine's admin API (<code>/admin/...</code>, beside
+<code>/ngsi-ld/v1</code>). The user's token must be allowed there.</p>
+<div class="g-scroll">
+<table class="gtable">
+  <tr><th>Tool</th><th>Reads</th><th>For</th></tr>
+  <tr><td><code>broker_status</code></td><td><code>/admin/version</code>, <code>/admin/health</code>,
+  <code>/admin/tenants</code>, <code>/admin/plugins</code>, <code>/admin/metrics</code></td><td>is it all right - ends in
+  <code>findings</code>: 5xx errors, memory near its budget, the store paused, failed notifications or forwards, or
+  "nothing found"</td></tr>
+  <tr><td><code>broker_config</code></td><td><code>/admin/config</code></td><td>the options not at their default
+  (<code>all</code> for every one, <code>match</code> to filter); secrets never shown</td></tr>
+  <tr><td><code>diagnose_subscription</code></td><td><code>GET /subscriptions/{id}?options=sysAttrs</code>, counts of
+  <code>GET /entities</code>, the entity with sysAttrs</td><td>why a subscription (<code>id</code>, required) does not
+  notify: <code>checks</code>, each <code>ok</code> true, false (a reason) or null - status and expiry, the endpoint,
+  the delivery so far, whether any entity matches its entities, <code>q</code>, <code>scopeQ</code>, <code>geoQ</code>
+  and watched attributes now, its triggers and throttling; with <code>entityId</code>, whether that entity is selected,
+  matches, and changed after the subscription was made</td></tr>
+  <tr><td><code>broker_metrics</code></td><td><code>/admin/metrics</code></td><td>the metrics, summed over their labels;
+  <code>match</code></td></tr>
+  <tr><td><code>list_indexes</code></td><td><code>/admin/indexes</code>, <code>/admin/troeIndexes</code></td><td>the
+  declared indexes of the store and the history</td></tr>
+  <tr><td><code>bridge_inventory</code></td><td><code>/admin/bridges/{bridge}/inventory</code></td><td>what a bridge
+  (<code>bridge</code>, required) has found</td></tr>
+  <tr><td><code>read_log</code></td><td><code>/admin/log/lines</code></td><td>the recent log the broker keeps in memory
+  (coraine 0.8+): <code>lines</code>, <code>types</code> (<code>EW</code>), <code>match</code>, <code>since</code></td></tr>
+  <tr><td><code>security_review</code></td><td><code>/admin/config</code></td><td>who can do what - auth, HTTPS, CORS,
+  the admin API, the other ports, the databases' credentials: <code>findings</code>, each with a severity
+  (<code>high</code>, <code>medium</code>, <code>info</code>, <code>ok</code>), why and the fix, and
+  <code>notChecked</code> (the network around the broker, the identity provider)</td></tr>
+  <tr><td><code>diagnose_device</code></td><td><code>GET /bridges</code>, <code>/channels</code>,
+  <code>/dataChannels</code>, the entity with sysAttrs, the bridge's lines of <code>/admin/log/lines</code></td><td>why
+  a device's attribute (<code>entity</code>, required; <code>attribute</code>) does not update: <code>checks</code> -
+  a Bridge not available, no Channel mapping the entity, a Channel dormant (and why), no sample since the start,
+  payloads refused, an outbound-only Channel, the attribute still <code>"uninitialized"</code> - and the bridge's
+  errors in the log</td></tr>
+</table>
+</div>
+
+<h3 id="tools-more">Rules, documentation and models</h3>
+<div class="g-scroll">
+<table class="gtable">
+  <tr><th>Tool</th><th>Reads</th><th>For</th></tr>
+  <tr><td><code>search_docs</code></td><td>the <code>--docs</code> Markdown, cut at its headings</td><td>the sections
+  that best match the words of <code>query</code> (required), with a matching line</td></tr>
+  <tr><td><code>read_doc</code></td><td>the same</td><td>a section with its subsections (in parts when long), a file's
+  headings, or the files: <code>file</code>, <code>section</code>, <code>offset</code></td></tr>
+  <tr><td><code>list_rules</code></td><td>corCep's Rule entities, <code>GET /entities?type=Rule&amp;options=keyValues</code>
+  in <code>--rules-tenant</code></td><td>when, then, else, enabled, and corCep's statistics - fired, firedAt,
+  lastError; <code>match</code></td></tr>
+  <tr><td><code>dry_run_rule</code></td><td>corCep's <code>POST /dry-run</code> (<code>--cep</code>)</td><td>what
+  <code>rules</code> would do with <code>events</code> made up for them (both required; <code>entities</code>,
+  <code>start</code>, <code>for</code>) - nothing written</td></tr>
+  <tr><td><code>smart_data_model</code></td><td>FIWARE's Smart Data Models on GitHub
+  (<code>raw.githubusercontent.com/smart-data-models</code>)</td><td>the official list searched; a model's description,
+  attributes, required ones and normalized NGSI-LD example: <code>search</code>, <code>model</code>,
+  <code>subject</code></td></tr>
+</table>
+</div>
+<p><code>list_rules</code> is the one tool that reads another tenant than the session's: corCep's rules tenant, named
+by the user's configuration (<code>--rules-tenant</code>), never by the model. <code>dry_run_rule</code> and
+<code>smart_data_model</code> reach beyond the broker: corCep, with the user's token; a public file on GitHub, nothing
+of the user's in it.</p>
 <p><code>geoQ</code> is an object - <code>{ "georel": "near;maxDistance==2000", "geometry": "Point", "coordinates":
 [2.2945, 48.8584] }</code> - <code>georel</code>, <code>geometry</code> and <code>coordinates</code> required,
 <code>geoproperty</code> optional (default <code>location</code>) - sent as the four URL parameters. A required argument
@@ -162,8 +243,8 @@ one line per tool call: the tool, its arguments, <code>ok</code> or <code>error<
 {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"list_types","arguments":{}}}
 {"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"query_entities","arguments":{"type":"Store","q":"stock&lt;10","pick":["stock"],"limit":5}}}</pre>
 <p>The answer to <code>initialize</code> carries <code>serverInfo</code> (<code>corMcp</code>, 0.1.0), the
-<code>tools</code> capability and the <code>instructions</code>; <code>tools/list</code> the eight tools with their
-input schemas. Call 4 becomes</p>
+<code>tools</code> capability and the <code>instructions</code>; <code>tools/list</code> the tools with their
+input schemas (<code>search_docs</code> and <code>read_doc</code> only with <code>--docs</code>). Call 4 becomes</p>
 <pre>GET /ngsi-ld/v1/entities?type=Store&amp;q=stock%3C10&amp;pick=stock,id,type&amp;options=concise&amp;limit=5&amp;count=true</pre>
 <p>and its result is <code>{ "count": ..., "returned": ..., "more": ..., "entities": [ ... ] }</code>, as
 <code>structuredContent</code> and as text. In a host, the same happens behind a question in plain language: the
@@ -174,16 +255,31 @@ model reads the instructions and the descriptions, calls <code>list_types</code>
 <p>The tests make entities of their own (a type with a per-run suffix), check every tool and the protocol errors, and
 delete the entities. A check the broker cannot pass (a broker with no temporal API) is reported as skipped, with the
 broker's answer.</p>
-<p><code>eval/</code> measures how well a model answers with corMcp's tools - what the descriptions teach it. Two sets
-of fixed data, each in a tenant of its own, and questions in plain language, each asked in a fresh conversation:
-<code>fleet</code> (Madrid: vehicles, depots, parking spots, air-quality stations with a day of history, a
-subscription - 32 questions) and <code>building</code> (Berlin: offices, rooms, HVAC units, energy meters with a day of
-history - 21 questions). No example in the tools' descriptions comes from either set.</p>
-<pre>ANTHROPIC_API_KEY=... python3 eval/run.py --broker http://localhost:1026 [--set fleet,building] [--model M]</pre>
-<p>Each answer is scored right or wrong against answers computed from the data, with the tools a good answer uses and
+<p><code>eval/</code> measures how well a model answers with corMcp's tools - what the descriptions teach it. Three sets
+of fixed data, each in a tenant of its own, and questions in plain language, each asked in a fresh conversation:</p>
+<div class="g-scroll">
+<table class="gtable">
+  <tr><th>Set</th><th>Tenant</th><th>Data</th><th>Questions</th></tr>
+  <tr><td><code>fleet</code></td><td><code>mcpeval</code></td><td>Madrid: vehicles, depots, parking spots, air-quality
+  stations with a day of history, a subscription</td><td>38</td></tr>
+  <tr><td><code>building</code></td><td><code>mcpbuilding</code></td><td>Berlin: offices, rooms, HVAC units, energy meters
+  with a day of history</td><td>21</td></tr>
+  <tr><td><code>diagnosis</code></td><td><code>mcpdiag</code></td><td>a set-up broken on purpose - six subscriptions that
+  never notify, each for its own reason - and questions about the broker itself; needs coraine's admin API, the docs
+  questions corMcp's <code>--docs</code></td><td>11</td></tr>
+</table>
+</div>
+<p>No example in the tools' descriptions comes from any set.</p>
+<pre>ANTHROPIC_API_KEY=... python3 eval/run.py --broker http://localhost:1026 [--set fleet,building,diagnosis] [--model M]
+       [--provider anthropic_api|claude_code] [--cases a,b] [--parallel N] [--label L]</pre>
+<p><code>--provider claude_code</code> asks through a local Claude Code instead of the API, for development only
+(<code>CORMCP_DEV=1</code>).</p>
+<p>Each answer is scored right or wrong against answers computed from the data (<code>fleet</code> and
+<code>building</code> read the answer's last line, <code>ANSWER: ...</code>; <code>diagnosis</code> the whole answer), with the tools a good answer uses and
 the tool calls against a budget; tokens and seconds are recorded, in
 <code>eval/results/&lt;time&gt;-&lt;provider&gt;-&lt;model&gt;[-label].json</code>. <code>--rescore &lt;file&gt;</code>
-scores a run again without calling the model.</p>
+scores a run again without calling the model. The questions that need the temporal API are skipped on a broker
+without one.</p>
 
 <h2 id="more">More</h2>
 <ul class="g-cards">

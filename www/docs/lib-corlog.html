@@ -17,6 +17,7 @@ file, the line and the function, and takes a <code>printf</code> format:</p>
   <tr><td>COR_V(fmt, ...)</td><td>a <code>V</code> line, when <code>corLogVerbose</code> is true</td></tr>
   <tr><td>COR_F(fmt, ...)</td><td>an <code>F</code> (FIXME) line, when <code>corLogFixme</code> is true</td></tr>
   <tr><td>COR_T(level, fmt, ...)</td><td>a <code>T</code> line, when trace level <code>level</code> is on - in a debug build only (<a href="#docs/lib-corlog/release">below</a>)</td></tr>
+  <tr><td>COR_I_ALWAYS(fmt, ...)</td><td>an <code>I</code> line, whether or not info lines are on - a line the program owes its operator whatever the level (a log file trimmed, and why)</td></tr>
   <tr><td>COR_X(code, fmt, ...)</td><td>an <code>X</code> line, then <code>exit(code)</code></td></tr>
   <tr><td>COR_RE(ret, fmt, ...)</td><td>an <code>E</code> line, then <code>return ret;</code></td></tr>
   <tr><td>COR_RVE(fmt, ...)</td><td>an <code>E</code> line, then <code>return;</code> (a void function)</td></tr>
@@ -138,6 +139,19 @@ range, and names its levels in a header of its own:</p>
 }</pre>
 <p>Every request answers with the state after it. <code>traces</code> says whether this build has traces compiled
 in.</p>
+
+<h2 id="ring">The last lines in memory</h2>
+<pre>#include "corLog/corLogRing.h"
+
+bool  corLogRingInit(size_t bytes);    // keep the last 'bytes' of the log; 0 turns it off; false: no memory
+char* corLogRingCopy(size_t* lenP);    // the lines kept, oldest first, malloc'ed; NULL when off</pre>
+<p>Off until <code>corLogRingInit</code> is called. Then every line written - to the file, to stdout, wherever -
+is also kept in a ring of that size, with its UTC time first (<code>2026-11-20T12:00:01.123Z W: ...</code>); when
+the ring is full the oldest lines go, and a line cut by the wrap is dropped. <code>corLogRingCopy</code> answers
+them as one zero-terminated text, which the caller frees. The ring holds only the lines logged: the switches and
+trace levels decide what reaches it, as for the file. coraine sizes it with <code>--logLines</code> (256 KiB by
+default) and serves it as <code>GET /admin/log/lines</code> - the log through the API from a container or under
+systemd, where it goes to stdout.</p>
 
 <h2 id="threads">Threads</h2>
 <p>Each line is formatted on the caller's stack and written with one <code>writev</code> under one mutex

@@ -221,6 +221,17 @@ attribute member a bridge writes (<code>attrMemberAwait</code>), a bridge's coun
 (<code>bridgeChannelAtLeast</code>, <code>bridgeAtLeast</code>), a DDS endpoint discovered
 (<code>ddsServiceAwait</code>), a goal ended (<code>bridgeGoalEndedAwait</code>) or its temporal history
 (<code>bridgeGoalHistoryAwait</code>).</p>
+<p>How the broker did something - which plan a query took, which path a request went down - is a <b>probe</b>: a
+name and the last value the code set it to, <code>PROBE_SET("timescale.entitySelector", "candidates")</code>
+(<code>src/lib/probe/probe.h</code>). Setting one is a single atomic store, so a probe stays in a release build,
+where the traces are not. <code>GET /admin/probes</code> answers every probe set since the start or the last
+<code>DELETE /admin/probes</code>, <code>GET /admin/probes/{name}</code> one of them (404 when it is not set); a test
+unsets them before the request it is about. A test that reads a probe has <code># REQUIRE_FEATURE: PROBES</code>.
+What a test would grep the log for is a probe.</p>
+<table class="gtable">
+  <tr><th>Probe</th><th>Set by</th><th>Value</th></tr>
+  <tr><td><code>timescale.entitySelector</code></td><td>a temporal query with <code>q</code>, <code>--troe timescale</code></td><td><code>candidates</code>: its entities taken from the rows of the indexes that serve a term of the <code>q</code> (<code>--troeValueIndexes</code>, <code>/admin/troeIndexes</code>); <code>every entity</code>: no index serves one</td></tr>
+</table>
 
 <h2 id="environment">Tests that need what a machine may not have</h2>
 <p>corTest detects these, and the tests apply or not - nobody has to remember a flag:</p>
@@ -300,11 +311,23 @@ with <code>--dbDir</code>; both with <code>--troe none</code>. It fails on:</p>
 </ul>
 <p>It measures no throughput.</p>
 
+<h2 id="perf-ci">Performance in CI</h2>
+<p>The nightly's <code>performance</code> job (also in the pre-release campaign) builds the broker as the image is
+built (<code>make pgo</code>), runs <code>test/perf/perfRun.sh</code> on corDB and mongoc, and compares every metric
+with the median of the last 5 recorded runs <b>on the same CPU model</b> (<code>test/perf/perfCompare.py</code>). The
+runner's CPU model is in the job log and the job summary.</p>
+<p>It <b>warns, it never fails</b>: GitHub hands out machines of different speed under one label, and of one CPU
+model too. A slowdown it flags is a <code>::warning::</code> annotation and a table in the job summary, and it is then
+measured again locally, on one fixed machine, the previous release against the candidate, alternating (A B B A):</p>
+<pre>DURATION=10 REPEATS=5 bash test/perf/reproduce.sh quay.io/seamware/coraine:&lt;previous release&gt;
+DURATION=10 REPEATS=5 bash test/perf/reproduce.sh quay.io/seamware/coraine:&lt;candidate image&gt;</pre>
+<p>That run decides whether it is a regression.</p>
+
 <h2 id="prerelease">The pre-release campaign</h2>
 <p>Everything a release is checked with, in one run of <code>.github/workflows/prerelease.yml</code> (or Actions -
 Pre-release - Run workflow):</p>
-<pre>gh workflow run prerelease.yml -f ref=release/0.5.0              <span class="c"># soakMinutes=120, only=all</span>
-gh workflow run prerelease.yml -f ref=release/0.5.0 -f only=soak -f soakMinutes=30</pre>
+<pre>gh workflow run prerelease.yml -f ref=main                       <span class="c"># soakMinutes=120, only=all</span>
+gh workflow run prerelease.yml -f ref=main -f only=soak -f soakMinutes=30</pre>
 <div class="g-scroll">
 <table class="gtable">
   <tr><th>Part</th><th>What</th><th>Jobs</th></tr>
@@ -317,7 +340,21 @@ gh workflow run prerelease.yml -f ref=release/0.5.0 -f only=soak -f soakMinutes=
 </table>
 </div>
 <ul>
-  <li>Every part tests the sha <code>ref</code> names when the run starts; the libraries are at <code>main</code>.</li>
+  <li>Every part tests the sha <code>ref</code> names when the run starts, and the Cor-Libs at the commit their
+  <code>main</code> had then: the <code>resolve</code> job records every library's commit, corLibs' and c³'s
+  (<code>RESOLVE=1 bootstrap.sh</code>), and every part builds from that record (<code>COR_LIBS_PIN</code>), however
+  much later it starts.</li>
+  <li>The record is kept as the run's artifact <code>campaign</code> (90 days), with coraine's commit and tree and the
+  part that ran. <b>The release is built from it</b>: <code>release.yml</code> takes the newest green run of all parts
+  (<code>only=all</code>) whose tree is the tag's, builds the image and the packages from those library commits and
+  tags them there. No such run, and the release stops before anything is published. A part that went red is re-run
+  with <i>Re-run failed jobs</i>, which keeps the run and its record; a run with <code>only</code> records one part and
+  is never taken.</li>
+  <li>c³ and corCep are tagged by hand (corCep is released with coraine, under its version). The release checks each
+  one's <code>v&lt;version&gt;</code> against the record before it builds, and stops with the <code>git tag</code> to run
+  when it is missing or another commit.</li>
+  <li>The performance job warns and never fails (<a href="#docs/testing" data-scroll="perf-ci">Performance in CI</a>):
+  the release's performance is the local run against the previous release.</li>
   <li>The campaign's tools come from the branch the workflow is dispatched on, the code and its suite from <code>ref</code>.</li>
   <li>Nothing is published - no coverage site, no performance history, no apt repository.</li>
   <li><code>only</code> runs one part, to re-run the one that went red.</li>

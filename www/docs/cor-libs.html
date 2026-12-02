@@ -18,7 +18,8 @@ the siblings; it does not vendor them.</p>
 ├── corHttp  corBridge  corRest  corJsonld  corPlugin  corNgsild
 ├── corDB                                  <span class="c">the in-process database plugin</span>
 ├── corTools  corTest                      <span class="c">the tools and the test runner</span>
-├── corDdsBridge  corModbusBridge  corMqttBridge  corCkanBridge  corOpcuaBridge
+├── corDdsBridge  corModbusBridge  corMqttBridge  corCkanBridge  corOpcuaBridge  corAasBridge
+├── corCep                                 <span class="c">the rule engine; the umbrella builds its plugin, cep.so</span>
 └── coraine                                <span class="c">the broker</span></pre>
 
 <h2 id="bootstrap">bootstrap.sh</h2>
@@ -35,10 +36,18 @@ cd coraine &amp;&amp; make di                  <span class="c"># the broker - co
   <tr><td>NOBUILD=1</td><td>clone only; the build is skipped</td></tr>
   <tr><td>BASE=&lt;dir&gt;</td><td>place the siblings elsewhere</td></tr>
   <tr><td>JOBS=&lt;n&gt;</td><td>parallel build jobs (default <code>nproc</code>)</td></tr>
+  <tr><td>RESOLVE=1</td><td>prints <code>&lt;repo&gt; &lt;sha&gt;</code> per line - the commit every repository's ref names
+  right now, corLibs first - and nothing else</td></tr>
+  <tr><td>COR_LIBS_PIN="&lt;lines&gt;"</td><td>every repository, corLibs too, at the commit such a record names, not at
+  its ref; a repository the record leaves out is an error</td></tr>
+  <tr><td>COR_LIBS_KEEP="&lt;repos&gt;"</td><td>these checkouts stay exactly as they are - still built (a repository's
+  own CI, whose checkout is the pull request under test)</td></tr>
   <tr><td>COR_GIT_RETRY_SECONDS</td><td>how long a failing clone or fetch is retried, default 600; <code>0</code> disables
   retrying. The pause between attempts doubles from 3 s up to a minute.</td></tr>
 </table>
-<p>It clones 22 repositories, each at <code>main</code> - it pins nothing:
+<p>It clones 24 repositories, each at <code>main</code> - it pins nothing unless <code>COR_LIBS_PIN</code> says so.
+All are SEAMWARE-cor's but corCep, which is SEAMWARE's (a <code>REPOS</code> entry is
+<code>repo:host:ref[:org]</code>):
 <a href="https://github.com/SEAMWARE-cor/corBase" target="_blank" rel="noopener">corBase</a>,
 <a href="https://github.com/SEAMWARE-cor/corLog" target="_blank" rel="noopener">corLog</a>,
 <a href="https://github.com/SEAMWARE-cor/corAlloc" target="_blank" rel="noopener">corAlloc</a>,
@@ -54,19 +63,21 @@ cd coraine &amp;&amp; make di                  <span class="c"># the broker - co
 <a href="https://github.com/SEAMWARE-cor/corMqttBridge" target="_blank" rel="noopener">corMqttBridge</a>,
 <a href="https://github.com/SEAMWARE-cor/corCkanBridge" target="_blank" rel="noopener">corCkanBridge</a>,
 <a href="https://github.com/SEAMWARE-cor/corOpcuaBridge" target="_blank" rel="noopener">corOpcuaBridge</a>,
+<a href="https://github.com/SEAMWARE-cor/corAasBridge" target="_blank" rel="noopener">corAasBridge</a>,
 <a href="https://github.com/SEAMWARE-cor/corHttp" target="_blank" rel="noopener">corHttp</a>,
 <a href="https://github.com/SEAMWARE-cor/corRest" target="_blank" rel="noopener">corRest</a>,
 <a href="https://github.com/SEAMWARE-cor/corJsonld" target="_blank" rel="noopener">corJsonld</a>,
 <a href="https://github.com/SEAMWARE-cor/corNgsild" target="_blank" rel="noopener">corNgsild</a>,
 <a href="https://github.com/SEAMWARE-cor/corDB" target="_blank" rel="noopener">corDB</a>,
 <a href="https://github.com/SEAMWARE-cor/corTools" target="_blank" rel="noopener">corTools</a>,
-<a href="https://github.com/SEAMWARE-cor/corTest" target="_blank" rel="noopener">corTest</a>.</p>
+<a href="https://github.com/SEAMWARE-cor/corTest" target="_blank" rel="noopener">corTest</a>,
+<a href="https://github.com/SEAMWARE/corCep" target="_blank" rel="noopener">corCep</a>.</p>
 
 <h2 id="build">Building the stack</h2>
 <p>The umbrella's <code>COR_DIRS</code> is the build order, and <code>make &lt;target&gt;</code> runs the target in each
-directory in that order, stopping at the first failure:</p>
+directory in that order, stopping at the first failure - the libraries, then the bridges whose clone is there:</p>
 <pre>corBase corLog corAlloc corArgs corHash corTree corJson corProm corHttp corBridge corRest corJsonld corPlugin
-corNgsild corDB corTools corDdsBridge corModbusBridge corMqttBridge</pre>
+corNgsild corDB corTools  corDdsBridge corModbusBridge corMqttBridge corCkanBridge corAasBridge</pre>
 <ul>
   <li><b>corBase</b> first - it needs nothing; then the log, the allocator, the command line, the hash tables, the tree,
   JSON and the metrics.</li>
@@ -74,24 +85,31 @@ corNgsild corDB corTools corDdsBridge corModbusBridge corMqttBridge</pre>
   <li><b>corDB</b> is built against coraine's plugin interface: without a coraine checkout beside it, it skips itself
   and says why - coraine's own <code>make di</code> builds it then.</li>
   <li><b>corTools</b> after the libraries: its tools link the whole stack.</li>
+  <li><b>The bridges are optional</b>: one is built when its clone is there and skipped, said once, when it is not -
+  a broker built without dds needs no corDdsBridge clone. A missing library still fails the build.</li>
   <li><b>corDdsBridge</b> gates itself: built where the DDS Enabler is installed, skipped with the reason where it is
-  not; <code>COR_BRIDGE_DDS=ON</code> makes a missing dependency an error. <b>corModbusBridge</b> needs nothing
-  beyond libc, <b>corMqttBridge</b> libmosquitto - both always built.</li>
-  <li><b>corCkanBridge</b> and <b>corOpcuaBridge</b> are cloned and not built here:
-  <a href="#docs/building/coraine-build">coraine-build</a> <code>--bridges</code> builds them. <b>corTest</b> is
-  cloned and not built - its runner and helpers are scripts, copied by <code>install</code>.</li>
+  not; <code>COR_BRIDGE_DDS=ON</code> makes a missing dependency an error. <b>corModbusBridge</b> and
+  <b>corCkanBridge</b> need nothing beyond libc, <b>corMqttBridge</b> libmosquitto, <b>corAasBridge</b> OpenSSL (which
+  the broker links too).</li>
+  <li><b>corOpcuaBridge</b> is cloned and not built here: it links open62541, which no distribution before Ubuntu 26.04
+  / Debian 13 packages - <a href="#docs/building/coraine-build">coraine-build</a> <code>--bridges opcua</code> builds it
+  where the library is. <b>corTest</b> is cloned and not built - its runner and helpers are scripts, copied by
+  <code>install</code>.</li>
+  <li><b>corCep</b> comes last, and only its plugin: <code>make plugin-install</code> there puts <code>cep.so</code>
+  (<code>coraine --bridges cep</code>) beside the bridges. It links no cor-lib - it uses coraine's - so it is built
+  against this very checkout of them. Optional too: no clone, no plugin.</li>
 </ul>
 <table class="g-opts">
   <tr><th>Target</th><th>What it does</th></tr>
-  <tr><td>make / all</td><td>release build of every library</td></tr>
-  <tr><td>make debug</td><td>debug build of every library</td></tr>
-  <tr><td>make install</td><td>build, then collect into <code>bin/</code> and <code>lib/</code> (below)</td></tr>
-  <tr><td>make di</td><td>debug + install - the usual cycle</td></tr>
-  <tr><td>make i</td><td>release + install</td></tr>
-  <tr><td>make ci / cdi</td><td>clean + install / clean + debug + install</td></tr>
+  <tr><td>make / all</td><td>build every library and bridge - <code>BUILD=debug</code>, the default, or
+  <code>BUILD=release</code></td></tr>
+  <tr><td>make install</td><td>build, then install the headers and libraries and collect into <code>bin/</code> and
+  <code>lib/</code> (below)</td></tr>
+  <tr><td>make di</td><td>build + install - the usual cycle</td></tr>
+  <tr><td>make ci</td><td>clean + install</td></tr>
   <tr><td>make clean</td><td>clean every library</td></tr>
   <tr><td>make test</td><td>each library's own <code>make test</code>, where it has one, and a total of cases and
-  errors</td></tr>
+  errors - the libraries only: a bridge's suite needs a broker and runs in that bridge's repository</td></tr>
   <tr><td>make branch / gs / pull</td><td>the checked-out branch, <code>git status -s</code>, <code>git pull</code> - in every
   library</td></tr>
   <tr><td>make help</td><td>the targets and the library list</td></tr>
@@ -118,14 +136,18 @@ together, and a pin between them would only be stale. The umbrella builds whatev
 tags every Cor-Lib, and corDB, corTools, corTest, corLibs and the DDS, Modbus and MQTT bridges, <code>v&lt;version&gt;</code>
 at the exact commit the release was built from: the linked libraries at the commits <code>GET /version</code> reports,
 the others at the commits the release build checked out.</p>
+<p><b>One exception: a release.</b> coraine's pre-release campaign records the commit of every repository it tested
+(<code>RESOLVE=1 ./bootstrap.sh</code>), and the release is built from that record
+(<code>COR_LIBS_PIN="&lt;those lines&gt;" ./bootstrap.sh</code>) - not from whatever <code>main</code> has by then
+(<a href="#docs/testing" data-scroll="prerelease">Testing - the pre-release campaign</a>).</p>
 <p><b>The external dependencies are pinned</b>, in the CI image (<code>docker/Dockerfile.ci</code>, published as
 <code>quay.io/seamware/coraine-ci</code>):</p>
 <table class="gtable">
   <tr><th>Dependency</th><th>Pin</th></tr>
   <tr><td>the base</td><td><code>ubuntu:26.04</code> by digest, not by tag - the broker's runtime image is
   <code>ubuntu:26.04</code> too</td></tr>
-  <tr><td>the mongo-c driver</td><td><code>MONGOC_VERSION=2.2.2</code>, built from source (pkg-config
-  <code>mongoc2</code>)</td></tr>
+  <tr><td>the mongo-c driver</td><td><code>MONGOC_VERSION=2.5.7</code>, built by <code>tools/mongoc/mongocBuild.sh</code>
+  (below; pkg-config <code>mongoc2</code>)</td></tr>
   <tr><td>libmicrohttpd</td><td><code>MHD_VERSION=1.0.10</code>, built by <code>tools/mhd/mhdBuild.sh</code> (below)</td></tr>
   <tr><td>the eProsima DDS stack</td><td>not named in the image: fetched from corDdsBridge's
   <code>ddsenabler-pinned.repos</code>, which pins releases, not branches, and built with colcon</td></tr>
@@ -146,10 +168,26 @@ tools/mhd/mhdBuild.sh --prefix /opt/mhd -- --disable-https</pre>
 <p>The one place the stack builds libmicrohttpd from - the CI image, coraine's published image and a bare CI runner run
 it. It downloads the release tarball from ftp.gnu.org and accepts it only with the SHA-256 recorded in the script for
 that version (1.0.2 and 1.0.10 today), then applies every patch in <code>patches/&lt;version&gt;/</code> in name order.
-1.0.10 carries one, <code>0001-header-value-fastpath.patch</code>: a header value's plain characters skipped in one
-loop; a patched library behaves as the release does, and coraine works unchanged on an unpatched one. Options:
+1.0.10 carries two: <code>0001-header-value-fastpath.patch</code>, a header value's plain characters skipped in one
+loop; and <code>0002-epoll-drain-timeout.patch</code> - after a full batch of 128 epoll events the rest is drained
+without waiting, where an unpatched libmicrohttpd stalls every connection for its whole timeout (256 keep-alive
+connections opened at once: 270-1 800 req/s instead of ~165 000; reported upstream as libmicrohttpd issue 43). A
+patched library behaves as the release does otherwise, and coraine works unchanged on an unpatched one. A failed
+tarball download is retried. Options:
 <code>--prefix</code> (default <code>/usr/local</code>), <code>--sudo</code>, <code>--keep</code> (leave the build
 directory), and after <code>--</code> options for <code>./configure</code>.</p>
+
+<h3 id="mongoc">tools/mongoc - the MongoDB C driver, checked and patched</h3>
+<pre>tools/mongoc/mongocBuild.sh --sudo                        <span class="c"># MONGOC_VERSION=2.5.7 by default</span>
+tools/mongoc/mongocBuild.sh --prefix /opt/mongoc --docdir /opt/mongoc/doc</pre>
+<p>The one place the stack builds the driver (libmongoc2, libbson2) from - the CI image, coraine's published image, a
+bare CI runner, the Debian packages that bundle it, a workstation. It accepts a release tarball only with the SHA-256
+recorded in the script, each taken from a tarball whose signature (MongoDB's C driver key) was checked when the
+version was added, then applies every patch in <code>patches/&lt;version&gt;/</code> in name order - 2.5.7 has five,
+the last marking every file the others change as modified. A patched driver behaves as the release does, and coraine
+works unchanged on an unpatched one. Options: <code>--prefix</code>, <code>--docdir</code> (where the licence and the
+patches applied are copied - whatever ships the library ships these), <code>--sudo</code>, <code>--keep</code>, and
+after <code>--</code> options for cmake. A failed download is retried.</p>
 
 <h2 id="lists">The lists a repository is in</h2>
 <p>A repository added to the stack, or renamed, is a change in each list that names the repositories - one left out

@@ -34,8 +34,8 @@ installation's directories:</p>
 <table class="g-opts">
   <tr><th>Option</th><th>Default - what it does</th></tr>
   <tr><td>--port / -p<span class="env">CORAINE_PORT</span></td><td>1026 - the TCP port of the API</td></tr>
-  <tr><td>--database / -db<span class="env">CORAINE_DATABASE</span></td><td><code>mongoc</code> - the current-state store: <code>mongoc</code>, <code>corDB</code>, <code>ramDB</code> (<a href="#docs/installation/databases">The databases</a>)</td></tr>
-  <tr><td>--troe / -troe<span class="env">CORAINE_TROE</span></td><td><code>none</code> - the temporal history: <code>none</code>, <code>corDB</code>, <code>ramDB</code>, <code>timescale</code></td></tr>
+  <tr><td>--database / -db<span class="env">CORAINE_DATABASE</span></td><td><code>mongoc</code> (<code>corDB</code> in a broker built without mongoc) - the current-state store: <code>mongoc</code>, <code>corDB</code>, <code>ramDB</code> (<a href="#docs/installation/databases">The databases</a>)</td></tr>
+  <tr><td>--troe / -troe<span class="env">CORAINE_TROE</span></td><td><code>none</code> - the temporal history: <code>none</code>, <code>corDB</code>, <code>ramDB</code>, <code>timescale</code>, <code>mongoc</code> (coraine after 0.8.0)</td></tr>
   <tr><td>--troeSync<span class="env">CORAINE_TROESYNC</span></td><td>off - hand the history writes over before the response, so a temporal read sees them at once</td></tr>
   <tr><td>--apiPlugins / -api<span class="env">CORAINE_APIPLUGINS</span></td><td>none - API plugins, comma-separated: <code>admin</code></td></tr>
   <tr><td>--auth<span class="env">CORAINE_AUTH</span></td><td>none (every request let in) - the auth plugin: <code>fdsc</code> or <code>oidc</code>, each with options of its own. A plugin that cannot start stops the broker (<a href="#docs/authorization">Authorization</a>)</td></tr>
@@ -89,7 +89,7 @@ installation's directories:</p>
   <tr><th>Option</th><th>Default - what it does</th></tr>
   <tr><td>--distributed / -dist<span class="env">CORAINE_DISTRIBUTED</span></td><td>off - forward operations to registered Context Sources (the Registry API works either way)</td></tr>
   <tr><td>--noSplitEntities<span class="env">CORAINE_NOSPLITENTITIES</span></td><td>off - each entity lives wholly at one source</td></tr>
-  <tr><td>--orderDistributed<span class="env">CORAINE_ORDERDISTRIBUTED</span></td><td>off - accept <code>orderBy</code> without <code>local=true</code> and order the merged local and Context Source matches (by default such a query is 400, TS 104-175 § 10.4.3.4)</td></tr>
+  <tr><td>--orderDistributed / -od<span class="env">CORAINE_ORDERDISTRIBUTED</span></td><td>off - accept <code>orderBy</code> without <code>local=true</code> and order the merged local and Context Source matches (by default such a query is 400, TS 104-175 § 10.4.3.4)</td></tr>
   <tr><td>--csourceAlias<span class="env">CORAINE_CSOURCEALIAS</span></td><td>the endpoint's authority - this broker's name in <code>Via</code> headers (loop detection)</td></tr>
 </table>
 
@@ -246,12 +246,13 @@ the trim's line (✂) and a merged line's count.</p>
   <tr><td><code>GET /admin/version</code></td><td>the version of coraine and of each library</td></tr>
   <tr><td><code>GET /admin/config</code></td><td>every option the broker runs with - its own and its plugins' - with value, default, type, environment variable and where the value came from (<code>default</code>, <code>env</code>, <code>longOption</code>, <code>shortOption</code>, <code>configFile</code>). A secret's value is <code>"***"</code></td></tr>
   <tr><td><code>GET /admin/log</code></td><td>the log and trace levels, and <code>traces</code>: whether this build has traces compiled in. <code>PUT</code> / <code>POST</code> / <code>PATCH</code> / <code>DELETE</code> change them. With the log trim: <code>file</code> (the log file, <code>null</code> for stdout) and <code>trim</code> - the limits, the disk's use, the last trim; <code>?trimAt=&amp;trimTo=&amp;trimKeep=&amp;trimKeepFor=</code> change the limits</td></tr>
+  <tr><td><code>GET /admin/log/lines</code></td><td>the broker's recent log, from what it keeps in memory (<code>--logLines</code>, 256 KiB by default) - whatever <code>--logTo</code> is: <code>{"lines": [...], "matched", "kept"}</code>, oldest first, each line with its UTC time first. <code>?lines=</code> the last N that match (1-2000, default 100), <code>?types=</code> the line types (<code>EW</code>...), <code>?match=</code> a text, <code>?since=</code> a UTC time. 409 with <code>--logLines 0</code>, 501 when built without <code>COR_FEATURE_LOG_LINES</code></td></tr>
   <tr><td><code>POST /admin/log/trim</code></td><td>trims the log file now, and says what it did; 409 when the broker logs to stdout, 501 when it is built without the log trim</td></tr>
   <tr><td><code>GET /admin/log/trimmed</code>, <code>GET</code> / <code>DELETE /admin/log/trimmed/{name}</code></td><td>the trimmed-off lines kept, gzipped: their list, a file (<code>Range</code>), its removal</td></tr>
   <tr><td><code>GET /admin/tenants</code></td><td>the tenants in use</td></tr>
   <tr><td><code>GET /admin/plugins</code></td><td>the plugins loaded</td></tr>
   <tr><td><code>GET /admin/metrics</code></td><td>Prometheus metrics</td></tr>
-  <tr><td><code>GET</code> / <code>POST /admin/indexes</code>, <code>DELETE /admin/indexes/{id}</code></td><td>the declared indexes of the store; <code>/admin/troeIndexes</code> the same for the TimescaleDB history (<a href="#docs/database-indexes">Database indexes</a>)</td></tr>
+  <tr><td><code>GET</code> / <code>POST /admin/indexes</code>, <code>DELETE /admin/indexes/{id}</code></td><td>the declared indexes of the store; <code>/admin/troeIndexes</code> the same for the history - TimescaleDB, and MongoDB (coraine after 0.8.0; no entity type: <code>"type"</code> is 409) (<a href="#docs/database-indexes">Database indexes</a>)</td></tr>
   <tr><td><code>GET /admin/bridges/{bridge}/inventory</code></td><td>what a loaded bridge's source can carry, for a mapping tool: <code>?from=</code> where to start, <code>?depth=</code> how many levels (0-16, default 1). 404 no such bridge or <code>from</code>, 501 no inventory, 503 the source cannot answer</td></tr>
 </table></div>
 <p>What is compiled in is <code>GET /build</code>'s.</p>
@@ -279,13 +280,13 @@ probes are set up on a cluster: <a href="#docs/kubernetes">Kubernetes</a>.</p>
 <table class="gtable">
   <tr><th>Member</th><th></th></tr>
   <tr><td><code>status</code></td><td><code>starting</code>, <code>ok</code>, <code>degraded</code> (the history unreachable or not recording, or over 90&nbsp;% of the memory budget), <code>down</code> (the store unreachable, or stuck), <code>paused</code> (the store <a href="#docs/administration" data-scroll="store-paused">paused</a>), <code>stopping</code></td></tr>
-  <tr><td><code>store</code>, <code>troe</code></td><td>mongoc and timescale are pinged once a second with a 1 s timeout: <code>reachable</code> is an answer within the last 5 s. corDB and none are in the process: reachable once loaded. <code>troe.history</code> (timescale): <code>recording</code>, <code>notRecordingForMs</code>, <code>heldBytes</code>, <code>lostRows</code></td></tr>
+  <tr><td><code>store</code>, <code>troe</code></td><td>mongoc and timescale are pinged once a second with a 1 s timeout: <code>reachable</code> is an answer within the last 5 s. corDB and none are in the process: reachable once loaded. <code>troe.history</code> (timescale, mongoc): <code>recording</code>, <code>notRecordingForMs</code>, <code>heldBytes</code>, <code>lostRows</code></td></tr>
   <tr><td><code>memory</code></td><td>the budget in bytes (0: none), what counts against it, the whole resident set, <code>level</code> (<code>ok</code>, <code>soft</code>, <code>hard</code>) and the requests refused for it</td></tr>
   <tr><td><code>paused</code></td><td>only while the store is paused: <code>forS</code> (seconds since the pause began), <code>reason</code>, and <code>refused</code> (the requests refused for pauses since the start)</td></tr>
   <tr><td><code>requests</code></td><td>in flight, finished, and how long ago the last one finished</td></tr>
 </table>
-<div class="g-callout"><p><code>/ready</code> stays 200 while the TimescaleDB history is down: the broker still serves the current
-state, and every instance of a cluster writes to the one PostgreSQL - a 503 would take them all out at once.</p></div>
+<div class="g-callout"><p><code>/ready</code> stays 200 while the history's database (TimescaleDB, MongoDB) is down: the broker still serves
+the current state, and every instance of a cluster writes to the one history - a 503 would take them all out at once.</p></div>
 
 <!-- ======================================================================= -->
 <h2 id="memory">Memory budget</h2>

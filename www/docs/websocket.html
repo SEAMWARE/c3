@@ -93,6 +93,9 @@ the connection may set it too; so may a Service Execution's <code>notification.e
 <p>The client closes it, it breaks, or the broker stops: the subscriptions that notify it are deleted, each in its
 tenant - those made over it to notify it, and those changed over it (<code>PATCH</code>) to notify it. One
 changed since, over HTTP or another connection, to notify elsewhere stays.</p>
+<p>A broker that stops (<code>SIGTERM</code>, <code>SIGINT</code>) closes each connection with a close frame
+<code>1001</code> (going away), waits for it to close (2 s at most), and only then stops its HTTP server. A
+WebSocket asked for once the stop has begun is refused.</p>
 <div class="g-callout warn">
 <p><b>A killed broker deletes nothing - until it starts again.</b> A broker that is killed (not stopped), or
 crashes, leaves its connections' subscriptions in the store. At its next start every subscription, periodic
@@ -115,6 +118,10 @@ run with no beat for 60 s are deleted by any instance alive - 60 to 70 s after t
   <tr><td>a message over 16 MiB</td><td>the connection is closed, 1009</td></tr>
 </table>
 <p>A notification to a client that stopped reading gives up after 5 s.</p>
+<p>A client quiet for 30 s gets a ping (a browser answers it by itself); nothing at all from it for three of them
+(90 s): the connection is closed (1001). A client gone without a word (off the network, a dead proxy's stream)
+sends no close and no FIN, and its connection and thread would otherwise stay. The interval: the environment
+variable <code>CORAINE_WS_PING</code> (seconds).</p>
 
 <h2 id="built">How it is built</h2>
 <p>A WebSocket is a <b>transport</b>: it carries the broker's API, as HTTP and cor:// do. Transports are a plugin

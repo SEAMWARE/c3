@@ -120,7 +120,12 @@ way:</p>
 <ul>
   <li>a member whose term is <code>@type: @vocab</code> has its string values expanded too
   (<code>watchedAttributes</code>, <code>propertyNames</code>, <code>valueType</code>, ...); <code>type</code>'s
-  values are expanded; <code>@type: @id</code> values are left alone</li>
+  values are expanded; <code>@type: @id</code> values are left alone. <code>valueType</code>,
+  <code>objectType</code>, <code>vocab</code> and <code>previousVocab</code> hold vocabulary terms: a core term
+  among their values gets the core context's IRI (<code>langString</code> becomes <code>rdf:langString</code>'s IRI).
+  The other <code>@vocab</code> members hold names of attributes or types, expanded like keys - a core term stays
+  short. <code>corLdVocabValueExpand(contextP, termName, value, kaP)</code> applies the same rule to a value outside
+  a tree (a <code>q</code> value)</li>
   <li>a scalar value of a term with a datatype <code>@type</code>, and the <code>@value</code> of a value object
   <code>{"@value", "@type"}</code> outside an Attribute's value, go to the value-check callback</li>
   <li>nothing is expanded inside an <code>@language</code> or <code>@index</code> container's keys, a
@@ -145,6 +150,7 @@ void        corLdCompactTreeWith(CorNode* treeP, CorLdContext* ctxP, CorAlloc* k
   <tr><td>3</td><td>a core term with this IRI: its name</td></tr>
   <tr><td>4</td><td>starts with the core <code>@vocab</code>: the rest - unless that name is a term of another IRI</td></tr>
   <tr><td>5</td><td>only when 4 was refused for that reason: <code>prefix:rest</code>, the longest prefix of the user or core context, built in <code>kaP</code></td></tr>
+  <tr><td>5b</td><td>always: <code>prefix:rest</code> with the longest prefix of the user context (<code>ex:Other</code> for an IRI the request's <code>@context</code> expanded through <code>ex</code>), built in <code>kaP</code> - not when a user term of that name maps to another IRI</td></tr>
   <tr><td>6</td><td>the IRI, unchanged</td></tr>
 </table>
 <p>The tree functions mirror the expansion: names, <code>type</code> values, <code>@vocab</code>-typed values, the
@@ -259,7 +265,7 @@ int main(void)
 <ul>
   <li><b>Pass the value of <code>@context</code></b> to <code>corLdContextFromTree</code>, not the document that holds it.</li>
   <li><b>The cache allocator is shared</b> and must be thread-safe; the <code>kaP</code> of the other calls only holds what lives as long as the call's result is used (an expanded name, a parse tree).</li>
-  <li><b><code>corLdCompact</code>'s compact-IRI form</b> (step 5) is allocated in the <code>kaP</code> passed: the result must not outlive it.</li>
+  <li><b><code>corLdCompact</code>'s compact-IRI form</b> (steps 5 and 5b) is allocated in the <code>kaP</code> passed: the result must not outlive it.</li>
   <li><b>Never read a core IRI off a working-copy item</b> - its <code>id</code> is its name. Ask <code>corLdCorePristine()</code> or <code>corLdCoreItemByIri</code>.</li>
   <li><b>A cache entry is never freed</b>; a pointer from <code>corLdCacheSnapshot</code> stays valid until the entry is evicted.</li>
   <li><b>Trace levels</b> are 150-156 (<code>corLdTraceLevels.h</code>: init, parse, expand, compact, cache, download, prefix).</li>
