@@ -2828,7 +2828,7 @@ what the coraine package and the image hold. A few minutes more than <code>--rel
 <code>wrk</code> and <code>python3</code> (<code>coraine-build: --pgo needs wrk</code>). The training's tools
 (corTestClient, corRequest) are built into <code>&lt;dir&gt;</code> first, and its output is kept in
 <code>&lt;dir&gt;/pgo.log</code>; a part of the training that fails stops the build (the profile would lack it). Not
-with <code>--http-server builtin</code> (<a href="#docs/performance">Performance</a>).</p>
+with <code>--http-server both</code> (up to 0.8.0, not with <code>builtin</code> either) (<a href="#docs/performance">Performance</a>).</p>
 <pre>coraine-build --pgo --source ~/git /tmp/cb</pre>
 
 <h3 id="build-tune"><code>--tune</code></h3>
@@ -2842,7 +2842,7 @@ with <code>--http-server builtin</code> (<a href="#docs/performance">Performance
 the best kept in <code>&lt;dir&gt;/install/etc/tune.env</code> (<code>TUNE_DBLOCKPREFER</code>,
 <code>TUNE_ALLOCATOR</code>: the <code>--dbLockPrefer</code> and the allocator to preload). Needs what
 <code>--pgo</code> needs; a file that is not there: <code>coraine-build: --tune: no workload file
-'&lt;file&gt;'</code>. Not with <code>--http-server builtin</code> (<a
+'&lt;file&gt;'</code>. Not with <code>--http-server both</code> (up to 0.8.0, not with <code>builtin</code> either) (<a
 href="#docs/extreme-performance/xp-tune">Extreme performance</a>).</p>
 <pre>coraine-build --tune workload.json --source ~/git /tmp/cb</pre>
 
@@ -2873,10 +2873,10 @@ href="#docs/building/features">Compiling out what you don't need</a>).</p>
 <p>The broker's HTTP server, or both. With <code>builtin</code> the switches that need libmicrohttpd are off -
 <code>POLICY_API</code>, so the broker built has no <code>--policyApiPort</code>. With <code>both</code> they are in,
 and the broker refuses to start one of them on the built-in server (<a href="#docs/options"
-data-scroll="httpServer">--httpServer</a>). <code>--pgo</code> and <code>--tune</code> take <code>mhd</code> only: their
-training runs libmicrohttpd, and a <code>both</code> build's built-in server would be compiled as code never run
-(<code>coraine-build: --http-server both: not with --pgo yet (its training runs libmicrohttpd only - a both build's
-built-in server would be compiled as code never run)</code>). Another value: <code>coraine-build: --http-server:
+data-scroll="httpServer">--httpServer</a>). <code>--pgo</code> and <code>--tune</code> take <code>mhd</code> or <code>builtin</code>, not
+<code>both</code>: their training runs one server, so the other would be compiled as code never run
+(<code>coraine-build: --http-server both: not with --pgo yet (its training runs one server - the other would be
+compiled as code never run)</code>; coraine after 0.8.0 - 0.8.0 takes <code>mhd</code> only). Another value: <code>coraine-build: --http-server:
 '&lt;s&gt;' - mhd, builtin or both</code>; <code>both</code> from a source without it: <code>coraine-build:
 --http-server both: this source has no such build (coraine-build --list-http-servers)</code> (<a
 href="#docs/building/http-server">Choosing the HTTP server</a>).</p>

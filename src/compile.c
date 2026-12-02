@@ -1092,7 +1092,8 @@ static bool planMake(CorHttpConn* connP, const Caps* cP, Plan* pP, int* statusP,
 
   //
   // httpServer: mhd (the default), builtin, or both (the broker carries both, picks one at start: --httpServer) -
-  // only mhd with pgo / tune (coraine-build's training is tried with libmicrohttpd alone)
+  // not both with pgo / tune: their training runs one server, the other would be compiled as code never run.
+  // builtin with them is coraine-build's to take (coraine#657) or refuse (an older one: libmicrohttpd only)
   //
   CorNode*    httpP = corTreeLookup(bodyP, "httpServer");
   const char* http  = ((httpP != NULL) && (httpP->type == CorString)) ? httpP->value.s : "mhd";
@@ -1102,10 +1103,10 @@ static bool planMake(CorHttpConn* connP, const Caps* cP, Plan* pP, int* statusP,
     snprintf(errBuf, errLen, "\"httpServer\" is mhd, builtin or both - not '%s'", http);
     return false;
   }
-  if ((strcmp(http, "mhd") != 0) && ((strcmp(mode, "pgo") == 0) || (strcmp(mode, "tune") == 0)))
+  if ((strcmp(http, "both") == 0) && ((strcmp(mode, "pgo") == 0) || (strcmp(mode, "tune") == 0)))
   {
     *statusP = 422;
-    snprintf(errBuf, errLen, "the built-in HTTP server is not built with --%s yet (httpServer '%s')", mode, http);
+    snprintf(errBuf, errLen, "both HTTP servers are not built with --%s: its training runs one server", mode);
     return false;
   }
   snprintf(pP->httpServer, sizeof(pP->httpServer), "%s", http);
@@ -1905,7 +1906,7 @@ static void buildLog(CorHttpConn* connP, const char* name)
 // mtime). Run on a thread of its own; the requests that came meanwhile wait (suspended) for the one run.
 //
 static pthread_mutex_t fMutex = PTHREAD_MUTEX_INITIALIZER;
-static char*           fText  = NULL;            // the answer: {"source", "version", "features": [...], "doc", "bridges", "httpServers", "imageFile"}
+static char*           fText  = NULL;            // the answer: {"source", "version", "features": [...], "doc", "bridges", "httpServers", "imageFile", "pgoBuiltin"}
 static char            fKey[8400];
 static bool            fRunning = false;
 static CorHttpConn*    fWaitV[64];
@@ -2037,9 +2038,16 @@ static void* featuresThread(void* vP)
     //
     char* usage = (char*) malloc(64 * 1024);
     char* uargv[] = { bargv[0], (char*) "--help", NULL };
-    bool  imageFile = (usage != NULL) && (runCapture(uargv, usage, 64 * 1024, 30) >= 0) && (strstr(usage, "--image-file") != NULL);
+    bool  usageOk   = (usage != NULL) && (runCapture(uargv, usage, 64 * 1024, 30) >= 0);
+    bool  imageFile = usageOk && (strstr(usage, "--image-file") != NULL);
+    //
+    // Whether --pgo / --tune take --http-server builtin (coraine#657: its usage says they refuse both only;
+    // an older one trains with libmicrohttpd alone)
+    //
+    bool  pgoBuiltin = usageOk && (strstr(usage, "not with both: their training") != NULL);
     if (usage != NULL) free(usage);
     strAddf(&s, ", \"imageFile\": %s", imageFile ? "true" : "false");
+    strAddf(&s, ", \"pgoBuiltin\": %s", pgoBuiltin ? "true" : "false");
     strAdd(&s, "}");
     free(bridges);
   }

@@ -143,6 +143,9 @@ and the start stops for the option. <code>GET /admin/config</code> says which hi
 <p>Measured 2026-12-02 (MongoDB 8.2.12, 20&nbsp;000 instances of one attribute, one an array): <code>vn == 5</code> reads
 10 buckets with the index, 10&nbsp;000 without; a range 30; the array instances 1. The indexes take 248 KiB (numbers)
 and 20 KiB (arrays).</p>
+<p>A time-series index holds each bucket's lowest and highest value, so it skips a bucket only when the value lies
+outside that range. 5&nbsp;000 entities, each entity's values within ±3: the pre-filter 5.7 ms without it, 1.9 ms
+with it; each entity's values spread over the whole range: it skips nothing, and the request takes 6-8 % longer (2026-12-02, coraine's Performance, "The history in MongoDB").</p>
 <p>Whether a query uses one: <code>explain("executionStats")</code> in <code>mongosh</code> on <code>attrs</code>, as for
 the current state above.</p>
 </article>

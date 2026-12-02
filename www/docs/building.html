@@ -97,11 +97,11 @@ coraine --database corDB</pre>
   <tr><th>Option</th><th>What it does</th></tr>
   <tr><td>&lt;dir&gt;</td><td>where the source is unpacked and built: a new or empty directory, or one an earlier <code>coraine-build</code> unpacked into (the source is then reused). The result is in <code>&lt;dir&gt;/install</code>: <code>bin/coraine</code>, <code>bin/coraine-import</code>, <code>plugins/</code>, <code>etc/</code>, <code>env</code></td></tr>
   <tr><td>--release</td><td>optimised, traces compiled out (<code>--traceLevels</code> is accepted and turns on nothing; the broker says so at start), no training - the default</td></tr>
-  <tr><td>--pgo</td><td>profile-guided: built instrumented, trained on the measured request shapes, rebuilt with the profile - what the <code>coraine</code> package and the image hold. A few minutes more; the training needs <code>curl</code> and <code>wrk</code>, and <code>coraine-build --pgo</code> checks for <code>python3</code> too, which only <code>--tune</code> runs; libmicrohttpd only</td></tr>
+  <tr><td>--pgo</td><td>profile-guided: built instrumented, trained on the measured request shapes, rebuilt with the profile - what the <code>coraine</code> package and the image hold. A few minutes more; the training needs <code>curl</code> and <code>wrk</code>, and <code>coraine-build --pgo</code> checks for <code>python3</code> too, which only <code>--tune</code> runs; one HTTP server, not <code>both</code> (libmicrohttpd only up to 0.8.0)</td></tr>
   <tr><td>--tune &lt;workload&gt;</td><td>profile-guided, trained on <b>your</b> workload, and the knobs measured on it; the best are kept in <code>&lt;dir&gt;/install/etc/tune.env</code></td></tr>
   <tr><td>--debug</td><td><code>-g</code>, not optimised, traces compiled in (<code>--traceLevels</code> works) - for reproducing a problem report, not for production</td></tr>
   <tr><td>--features &lt;list&gt;</td><td>comma-separated <code>NAME=ON|OFF</code>, the name without <code>COR_FEATURE_</code> - <a href="#docs/building/features">the switches</a></td></tr>
-  <tr><td>--http-server &lt;s&gt;</td><td><code>mhd</code> (libmicrohttpd, the default), <code>builtin</code> (corHttp) or <code>both</code> (the broker running one, <code>--httpServer</code>) - <a href="#docs/building/http-server">below</a>; <code>--pgo</code> / <code>--tune</code> take <code>mhd</code> only. <code>--list-http-servers</code> lists what the source can build</td></tr>
+  <tr><td>--http-server &lt;s&gt;</td><td><code>mhd</code> (libmicrohttpd, the default), <code>builtin</code> (corHttp) or <code>both</code> (the broker running one, <code>--httpServer</code>) - <a href="#docs/building/http-server">below</a>; <code>--pgo</code> / <code>--tune</code> take <code>mhd</code> or <code>builtin</code>, not <code>both</code> (<code>mhd</code> only up to 0.8.0). <code>--list-http-servers</code> lists what the source can build</td></tr>
   <tr><td>--optimize &lt;o&gt;</td><td><code>speed</code> (the default) or <code>size</code>: what the broker's defaults spend RAM on - <a href="#docs/building/optimize">below</a></td></tr>
   <tr><td>--bridges &lt;list&gt;</td><td>the bridge plugins to build: <code>mqtt</code>, <code>modbus</code>, <code>dds</code>, <code>ckan</code>, <code>opcua</code>, <code>aas</code>, <code>cep</code>, or <code>none</code> (default <code>mqtt,modbus,cep</code>). One whose libraries are not installed stops the build and says so</td></tr>
   <tr><td>--list-bridges</td><td>every bridge, whether it can be built here and why not (<code>--json</code>: a JSON array)</td></tr>
@@ -221,7 +221,7 @@ cmake -DCOR_HTTP_SERVER=both       <span class="c"># the two, the broker running
   <tr><td>Dependencies</td><td>libmicrohttpd 1.0.10 and GnuTLS behind it: nine libraries, 7.29 MiB</td><td>corAlloc and libc - 12 KiB of corHttp, <b>-7.3 MiB</b> against libmicrohttpd</td></tr>
   <tr><td><code>--httpLoops</code></td><td>not used by the HTTP server; the cor:// listener's loops (at most 16)</td><td>the number of loops, 1-64; <code>0</code> (the default): one per core, at most four - the cor:// listener's too (at most 16)</td></tr>
   <tr><td><code>POLICY_API</code></td><td>yes</td><td>no - its port is a second listener, and corHttp has one</td></tr>
-  <tr><td>Profile-guided, tuned</td><td>yes</td><td>not yet</td></tr>
+  <tr><td>Profile-guided, tuned</td><td>yes</td><td>yes (coraine after 0.8.0)</td></tr>
 </table>
 <p><b>Both</b> (<code>COR_HTTP_SERVER=both</code>, <code>coraine-build --http-server both</code>): the broker carries
 the two and runs the one <code>--httpServer</code> names (<code>CORAINE_HTTPSERVER</code>), libmicrohttpd by default
@@ -230,8 +230,9 @@ corRest each backend file then defines its functions under its own suffix (<code
 <code>corRestBackendStartBuiltin</code>) and fills a table of them; corRest and the broker call through the table
 <code>corRestBackendSelect</code> chose at start - one indirect call per request phase. A build with one server calls
 its functions directly. <code>POLICY_API</code> is in a <code>both</code> build, and the broker refuses to start it, or
-<code>--https</code>, on the built-in server. <code>--pgo</code> and <code>--tune</code> take <code>mhd</code>
-alone.</p>
+<code>--https</code>, on the built-in server. <code>--pgo</code> and <code>--tune</code> take one server, not
+<code>both</code>: their training runs the broker on its default server, so the other would be compiled as code never
+run (coraine after 0.8.0; 0.8.0 trains with <code>mhd</code> alone).</p>
 <p>The value reaches CMake and corRest's own make, and decides whether libmicrohttpd is on the link line at
 all: <code>ldd coraine</code> shows it took, and a running broker reports the one it runs as
 <code>build.httpServer</code> on <code>GET /build</code>, and the ones it is built with as

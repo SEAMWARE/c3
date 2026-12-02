@@ -412,6 +412,7 @@ export class Compile {
     this.httpServers = ['mhd', 'builtin'];   // coraine-build's --http-server values ("httpServers"; older: these two)
     this.choice = { mode: 'release', httpServer: 'mhd', features: {}, bridges: {}, workload: '', output: 'binary', imageFile: false };
     this.imageFileCap = false;              // coraine-build --image-file (its usage names it; "imageFile" of the features)
+    this.pgoBuiltinCap = false;             // coraine-build --pgo / --tune with --http-server builtin (coraine#657; "pgoBuiltin")
     this.presets = [];
     this.builds = [];
     this.plan = null;             // the last POST /api/builds/command answer
@@ -493,6 +494,7 @@ export class Compile {
         this.bridges = Array.isArray(f.bridges) ? f.bridges : [];
         this.httpServers = Array.isArray(f.httpServers) ? f.httpServers : ['mhd', 'builtin'];
         this.imageFileCap = f.imageFile === true;
+        this.pgoBuiltinCap = f.pgoBuiltin === true;
         if (this.choice.httpServer === 'both' && !this.httpServers.includes('both')) this.choice.httpServer = 'mhd';
         this.featureError = '';
       } catch (e) {
@@ -798,7 +800,8 @@ export class Compile {
     this.renderOutput();
 
     //
-    // HTTP server: libmicrohttpd or corHttp - corHttp not with a training build (coraine-build refuses)
+    // HTTP server: libmicrohttpd or corHttp - a training build takes one server (its training runs one), and corHttp
+    // only from a coraine-build that trains on it (pgoBuiltinCap); with one, ticking the other swaps them
     //
     const isTraining = (m) => (m === 'pgo' || m === 'tune');
     const http = $('cp-http');
@@ -809,15 +812,16 @@ export class Compile {
       const other = (id === 'mhd') ? 'builtin' : 'mhd';
       const b = this.tick(t(label), on);
       const training = isTraining(this.choice.mode);
+      const swaps = !canBoth || training;                        // ticking it unticks the other
       let why = '';
-      if (on && cur === id) why = t('One HTTP server at least - tick the other first');
-      else if (!on && training) why = t('Not with {mode} yet: coraine-build trains with libmicrohttpd only. Choose Release or Debug for this.', { mode: t(MODE_LABEL[this.choice.mode]) });
+      if (on && cur === id) why = training ? t('{mode} builds one HTTP server - tick the other to swap', { mode: t(MODE_LABEL[this.choice.mode]) }) : t('One HTTP server at least - tick the other first');
+      else if (!on && training && id === 'builtin' && !this.pgoBuiltinCap) why = t('Not with {mode} yet: coraine-build trains with libmicrohttpd only. Choose Release or Debug for this.', { mode: t(MODE_LABEL[this.choice.mode]) });
       if (why) { b.setAttribute('aria-disabled', 'true'); b.title = why; }
-      else b.title = t(desc) + (!on && !canBoth ? '\n' + t('This source builds one HTTP server: ticking it unticks {server}.', { server: t(HTTP_LABEL[other]) }) : '');
+      else b.title = t(desc) + (!on && swaps ? '\n' + (training ? t('{mode} builds one HTTP server: ticking it unticks {server}.', { mode: t(MODE_LABEL[this.choice.mode]), server: t(HTTP_LABEL[other]) }) : t('This source builds one HTTP server: ticking it unticks {server}.', { server: t(HTTP_LABEL[other]) })) : '');
       b.addEventListener('click', () => {
         if (why) return;
         if (on) this.httpServerSet(other);                       // unticked: the other one alone
-        else this.httpServerSet(canBoth ? 'both' : id);          // ticked: both, or this one instead
+        else this.httpServerSet(swaps ? id : 'both');            // ticked: this one instead, or both
       });
       const corHttpDoc = this.docAt(HTTP_DOC.builtin);
       const cost = tickCost(corHttpDoc && corHttpDoc.text, (id === 'mhd') ? 'saved' : 'part');
@@ -1014,11 +1018,16 @@ export class Compile {
       b.setAttribute('aria-pressed', String(this.choice.mode === id));
       const trains = (id === 'pgo' || id === 'tune');
       b.disabled = trains && cc.available && !cc.pgo;
-      const byServer = trains && !b.disabled && (this.choice.httpServer !== 'mhd');
+      const hs = this.choice.httpServer;
+      const byServer = trains && !b.disabled && ((hs === 'both') || ((hs === 'builtin') && !this.pgoBuiltinCap));
       const byStore = trains && !b.disabled && !byServer && !cordbOn;
       b.append(el('span', 'ol', t(label)), el('span', 'od', t(desc)));
       if (b.disabled) b.append(el('span', 'ow', cc.pgoWhy || t('not available here')));
-      if (byServer) {
+      if (byServer && hs === 'both') {
+        b.setAttribute('aria-disabled', 'true');
+        b.title = t('Not with both HTTP servers: the training runs one, the other would be built untrained. Untick one under HTTP server for this.');
+        b.append(el('span', 'ow', t('not with both servers')));
+      } else if (byServer) {
         b.setAttribute('aria-disabled', 'true');
         b.title = t('Not with corHttp yet: coraine-build trains with libmicrohttpd only. Tick libmicrohttpd alone under HTTP server for this.');
         b.append(el('span', 'ow', t('not with corHttp yet')));

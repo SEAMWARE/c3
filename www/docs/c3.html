@@ -168,7 +168,9 @@ by the backend - the same build as on the command line (<a href="#docs/building"
   <b>?</b>. <b>HTTP server</b>: libmicrohttpd (the default), corHttp (<code>--http-server builtin</code>), or both
   (<code>--http-server both</code>: the broker carries both and chooses one at start with <code>--httpServer</code>,
   libmicrohttpd unless told) - both when <code>coraine-build --list-http-servers --json</code> lists it, otherwise
-  ticking one unticks the other; one stays ticked; the training modes take libmicrohttpd alone. <b>Current-state
+  ticking one unticks the other; one stays ticked. The training modes take one server: ticking the other swaps them,
+and corHttp is greyed when the source's <code>coraine-build</code> trains with libmicrohttpd only (its usage says
+which; coraine up to 0.8.0). <b>Current-state
   databases</b>: corDB (the CORDB switch; always built by a source without it) and mongoc (the MONGOC switch), one of
   them at least - corDB's own history and the training modes need corDB. <b>Temporal history</b>: corDB and TimescaleDB -
   either, both, or none.</li>
