@@ -21,7 +21,13 @@ pid=
 finish() { [ -n "$pid" ] && kill "$pid" 2>/dev/null; wait 2>/dev/null; rm -rf "$DIR"; }
 trap finish EXIT
 
-"$C3" --port "$P" --no-browser --config "$DIR/c3.json" > "$DIR/c3.log" 2>&1 &
+# A coraine in $PATH, whatever the machine has: the command line of the installed coraine is the one asked for,
+# and nothing is run (a CI runner has none)
+mkdir "$DIR/bin"
+printf '#!/bin/sh\necho "coraine 0.8.0"\n' > "$DIR/bin/coraine"
+chmod +x "$DIR/bin/coraine"
+
+PATH="$DIR/bin:$PATH" "$C3" --port "$P" --no-browser --config "$DIR/c3.json" > "$DIR/c3.log" 2>&1 &
 pid=$!
 for _ in $(seq 1 50); do curl -s -o /dev/null "http://127.0.0.1:$P/" && break; sleep 0.1; done
 
@@ -45,7 +51,7 @@ sys.exit(0 if ($4) else 1)" "$DIR/body" || { echo "historyChoice: $5: $(head -c 
   fi
 }
 
-expect ramDB  none      200 "o('--troe') == 'none' and s == [] and o('--troeHost') is None"                            'none: no service'
+expect ramDB  none      200 "a[0] == '$DIR/bin/coraine' and o('--troe') == 'none' and s == [] and o('--troeHost') is None"                            'none: no service'
 expect ramDB  timescale 200 "o('--troe') == 'timescale' and s == ['timescale'] and o('--troeName') == 'c3_h1_h'"        'timescale: its container, c3_<name>_h'
 expect ramDB  mongoc    200 "o('--troe') == 'mongoc' and s == ['mongo'] and o('--troeHost') == '127.0.0.1' and o('--troePort') is not None and o('--troeName') == 'c3_h1_h' and o('--troeUser') is None" \
                                                                                                                           'mongoc: the MongoDB container, c3_<name>_h'
