@@ -56,7 +56,10 @@ curl 'localhost:1099/ngsi-ld/v1/entities?type=Vehicle&amp;options=keyValues' -H 
 (<code>watchedAttributes</code>, <code>propertyNames</code> and so on), and the attribute names in URL parameters
 (<code>attrs</code>, <code>q</code>, <code>orderBy</code>). What does not expand: the <code>id</code>, a
 Property's <code>value</code>, the keys of a LanguageProperty's <code>languageMap</code>, and a JsonProperty's
-<code>json</code>. The rules, step by step, are in <a href="#docs/lib-corjsonld/expanding">corJsonld</a>.</p>
+<code>json</code>. Of the <code>@vocab</code> terms, four hold a term of a vocabulary - <code>valueType</code>,
+<code>objectType</code>, <code>vocab</code>, <code>previousVocab</code>: a core term there takes the IRI the core context
+gives it (<code>langString</code> is rdf's IRI). The others hold names of attributes or types, compared with keys, and a
+core term there stays short, as the key does. The rules, step by step, are in <a href="#docs/lib-corjsonld/expanding">corJsonld</a>.</p>
 <pre>curl localhost:1099/ngsi-ld/v1/entities -H 'Content-Type: application/ld+json' -d '{
   "id": "urn:ngsi-ld:Car:1", "type": "Car", "category": { "type": "VocabProperty", "vocab": "sedan" },
   "@context": { "sedan": "https://example.org/cat/sedan" } }'
@@ -116,7 +119,11 @@ Content-Type: application/json
 Link: &lt;http://localhost:1099/ngsi-ld/v1/jsonldContexts/urn:ngsi-ld:Context:vb789f444eb5c2b54&gt;; rel="http://www.w3.org/ns/json-ld#context"; type="application/ld+json"
 
 [{"id":"urn:ngsi-ld:Vehicle:1","type":"Vehicle","speed":42,"https://schema.org/brand":"Mercedes","color":"red"},{"id":"urn:ngsi-ld:Vehicle:2","type":"Vehicle","speed":80}]</span></pre>
-<p><code>brand</code> is not in this <code>@context</code>, so it comes back as its IRI.</p>
+<p><code>brand</code> is not in this <code>@context</code>, so it comes back as its IRI. An IRI that a prefix of the
+request's <code>@context</code> covers comes back as a compact IRI: with <code>"ex": "http://example.org/types/"</code>,
+<code>http://example.org/types/Other</code> is <code>ex:Other</code>, as JSON-LD compaction gives it - unless a term of
+that <code>@context</code> named <code>ex:Other</code> maps elsewhere. The core context's prefixes are not used that way:
+they would re-shape core IRIs nobody wrote as compact IRIs.</p>
 <table class="g-opts">
   <tr><th>Such a context</th><th></th></tr>
   <tr><td>its id</td><td><code>urn:ngsi-ld:Context:v&lt;hash&gt;</code>, a hash of its body. The same inline <code>@context</code> on every request is one entry, whatever the request rate</td></tr>

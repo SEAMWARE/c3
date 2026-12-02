@@ -407,6 +407,11 @@ concurrently, possibly on a coroutine's stack: it is thread-safe and <b>never bl
 by threads of its own. <code>AuthRequest</code> gives the method, path, URL parameters, the NGSI-LD operation, the
 tenant, and accessors for a header, the body as the client sent it, and a term expanded with the request's
 <code>@context</code> or with the broker's default one.</p>
+<p><b>A CORS preflight</b> (<code>--corsOrigin</code>; an <code>OPTIONS</code> with <code>Origin</code> and
+<code>Access-Control-Request-Method</code>) is not asked about: a browser never sends credentials on one, and a
+preflight that is not a 2xx stops the request it asks for. It is answered - the route's methods, the CORS headers -
+and the request itself, when the browser sends it, is asked about as any other. An <code>OPTIONS</code> that is no
+preflight is asked about (a read).</p>
 
 <div class="g-callout warn">
 <p><b>Open point.</b> With <code>--fdscNgsild</code>, a request whose decision depends on the entity has its

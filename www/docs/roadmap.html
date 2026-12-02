@@ -81,7 +81,7 @@ it, is in <a href="https://github.com/SEAMWARE/coraine/blob/main/doc/ideas.md">I
   entity, temporal and distributed queries (<a href="#docs/kubernetes">Kubernetes</a>).</li>
   <li><b>Running outside a container</b> - <code>--daemon</code> to detach, and the log in a file, on stdout or both
   (<code>--logTo</code>, <code>--logDir</code>); the broker stays in the foreground, logging to stdout, by default.
-  <code>-fg</code> is refused from 0.8.0 (<a href="#docs/administration/running">Administration - Foreground or
+  <code>-fg</code> is removed in 0.8.0 (<a href="#docs/administration/running">Administration - Foreground or
   daemon</a>).</li>
   <li><b>Authorization in the broker</b> - <code>--auth</code>: auth plugins, and <code>fdsc.so</code>, the FIWARE Data
   Space Connector's access tokens and ODRL policies decided inside the broker as the connector decides them - 67 cases
@@ -153,6 +153,44 @@ it, is in <a href="https://github.com/SEAMWARE/coraine/blob/main/doc/ideas.md">I
   its run in the shared database every 10 s; the WebSocket subscriptions of a run with no beat for 60 s are deleted by
   the instances alive, also when a killed pod never comes back
   (<a href="#docs/high-availability">High Availability</a>).</li>
+  <li><b>The EntityMap of a temporal query</b> - <code>GET</code>, <code>HEAD</code> and <code>POST
+  /ngsi-ld/v1/temporal/entityMaps</code> (TS 104-176 § 11.3): the entities a temporal query selects, with the maps of the
+  Context Sources that support <code>createEntityMapQueryTemporal</code>; Query Temporal makes one
+  (<code>entityMap=true</code>) and pages one (<code>entityMap=&lt;id&gt;</code>, <code>NGSILD-EntityMap</code>), each
+  entity's history from where the map says it is (<a href="#docs/administration/entitymaps">EntityMaps</a>).</li>
+  <li><b>The release is built from the libraries the pre-release campaign tested</b> - the campaign records the commit
+  of every library (corLibs and c³ too) once, every part builds from that record, and the release is built and tagged
+  from the newest green campaign of the tag's tree; none, and nothing is released. c³'s and corCep's tags, made by
+  hand, must be the commits in the record (<a href="#docs/testing">Testing</a>).</li>
+  <li><b>HTTPS</b> - <code>--https --key &lt;file&gt; --cert &lt;file&gt;</code>: the NGSI-LD API over TLS on its
+  <code>--port</code> (<a href="#docs/options/https">--https</a>).</li>
+  <li><b>Both HTTP servers in one broker</b> - libmicrohttpd and the built-in server in one build
+  (<code>COR_HTTP_SERVER=both</code>), <code>--httpServer mhd|builtin</code> picks one at start; with the built-in
+  server an idle broker is 8.0&nbsp;MiB resident and answers its first request 3.4-4.5&nbsp;ms after it is started
+  (<a href="#docs/building/http-server">The HTTP server</a>).</li>
+  <li><b>String collation without ICU</b> - <code>orderBy</code> on strings in the root order, and
+  <code>collation=</code> <code>sv</code>, <code>de-u-co-phonebk</code>, <code>-u-kn</code>, with no libicu
+  (39.2&nbsp;MiB) (<a href="#docs/performance/size">Performance - Size on disk</a>).</li>
+  <li><b>AssetChannels and the AAS bridge - a prototype</b> - an Asset Administration Shell server's shells and
+  submodels as entities (<code>aas.so</code>, <a href="https://github.com/SEAMWARE-cor/corAasBridge">corAasBridge</a>),
+  found through an AAS Registry, kept current by polling or by the server's MQTT change events; an AAS Operation, as an
+  OPC UA Method, is a Service Registration of its entity; a reference to another AssetChannel's node is a
+  Relationship.</li>
+  <li><b>coraine as another broker's Service Executor</b> - <code>POST /ngsi-ld/ex/v1/executor/{serviceName}</code>;
+  and an executor reached over <code>cor://</code>.</li>
+  <li><b>The rule engine in the broker</b> - corCep as the bridge plugin <code>cep.so</code>, in the
+  <code>coraine-cep</code> package; its rules in a tenant kept apart from the data (<a href="#docs/options/reservedTenants">--reservedTenants</a>).</li>
+  <li><b>The log through the admin API, and the log file kept in bounds</b> - <code>GET /admin/log/lines</code>: the
+  recent log, whatever <code>--logTo</code> is (<a href="#docs/administration/admin">The admin API</a>); a log file trimmed
+  when its disk is full and on request, repeated warnings and errors merged, the trimmed-off lines kept gzipped
+  (<a href="#docs/administration/log-trim">The log file kept in bounds</a>).</li>
+  <li><b><code>coraine-build --image</code></b> - a build as a container image of the distribution it runs on, saved
+  as a file too (<code>--image-file</code>), with the bridges <code>--bridges</code> names
+  (<a href="#docs/options/build-image">coraine-build --image</a>).</li>
+  <li><b>The temporal history in MongoDB</b> <span class="muted">(coraine after 0.8.0)</span> - <code>--troe
+  mongoc</code>: the attribute instances in a time-series collection, a database per tenant, on the server of
+  <code>--database mongoc</code> or another one; writer threads, the server down held and retried, declared value
+  indexes (<a href="#docs/installation/mongoc-history">MongoDB history</a>).</li>
 </ul>
 <div class="g-callout">
 <p><b>Bridges and Channels are coraine's own mechanism, not a standard:</b> anything normative from ETSI TC DATA
@@ -168,6 +206,14 @@ implements its own objects now and adapts to whatever TC DATA settles on.</p>
 <h2 id="medium">Medium term</h2>
 <p>Proposed for the medium term, typically within the subsequent releases of the next <b>9 months</b>:</p>
 <ul>
+  <li><b>Short option names that are short</b> - 79 options have a short name that is the long one with one dash
+  (<code>--noSplitEntities</code> / <code>-noSplitEntities</code>). A short name is there to be short: 2-4 letters, as
+  <code>--orderDistributed</code> / <code>-od</code> already is. Open: whether the old forms stay accepted with a warning
+  until a release that refuses them (as <code>-fg</code> was through 0.7.x).</li>
+  <li><b>The entity type and the EntityMap of a distributed query</b> - on hold until it is settled in ETSI: an entity
+  split across sources under different types can enter the map through either part, but each page asks every source
+  with the map's types, so a source holding it under another type returns nothing and the entity comes back in
+  part.</li>
   <li><b>A skeleton repository per kind of plugin</b> - a current-state store, a temporal store, an API, a transport,
   a bridge: a makefile, a template <code>.c</code>/<code>.h</code>, a functest and CI each, made with
   <code>c3 new plugin</code>.</li>
@@ -175,6 +221,11 @@ implements its own objects now and adapts to whatever TC DATA settles on.</p>
   for the other: fewer threads, no per-thread caches in the tree heap, a smaller log allocated ahead, scans instead of
   indexes. For a broker with few requests on the cheapest hardware; where its RAM goes is measured first, and the
   resident set at a few store sizes is documented.</li>
+  <li><b>A broker that fits itself to its machine</b> - the same build, shaped at start by the memory budget and the
+  CPU quota (the cgroup's <code>memory.max</code> and <code>cpu.max</code>): HTTP loops, worker threads, connections and
+  caches derived from them, not from the core count and fixed defaults. While it runs, near the budget: fewer
+  connections accepted and smaller caches before the budget's 503s. Short of memory, it adapts; it does not refuse to
+  start.</li>
   <li><b>c³: OPC UA methods in the mapper</b> - an Object's methods as the Service Registrations of its entity
   (<code>opcua://&lt;Object&gt;/&lt;method&gt;</code>), made by the OPC UA mapper instead of by hand
   (<a href="https://github.com/SEAMWARE/coraine/blob/main/doc/ideas.md#c-the-coraine-control-center">more</a>).</li>
@@ -235,8 +286,6 @@ involved.</p>
   <li><b><a href="https://github.com/SEAMWARE-cor/corDB">corDB</a> standalone</b> - corDB as a server of its own beside the brokers, for high availability (the haaux
   role), with backups of current state and history
   (<a href="https://github.com/SEAMWARE/coraine/blob/main/doc/ideas.md#cordb-standalone---and-as-haaux">more</a>).</li>
-  <li><b>Our own string collation, replacing ICU</b> - root collation without 39&nbsp;MiB of libicu
-  (<a href="https://github.com/SEAMWARE/coraine/blob/main/doc/ideas.md#our-own-string-collation-replacing-icu">more</a>).</li>
   <li><b>Array reduction for API objects</b> - subscriptions, registrations, ... - once the core context has
   <code>@set</code> for their arrays (entity data is done)
   (<a href="https://github.com/SEAMWARE/coraine/blob/main/doc/ideas.md#array-reduction-in-corjsonld">more</a>).</li>

@@ -41,12 +41,31 @@ curl 'http://localhost:1026/ngsi-ld/v1/entities?type=Vehicle'
 <span class="c"># by the values of an attribute (q, § 4.9)</span>
 curl 'http://localhost:1026/ngsi-ld/v1/entities?type=Vehicle&amp;q=speed>50'
 
-<span class="c"># some of the attributes, and how many entities there are in all</span>
-curl 'http://localhost:1026/ngsi-ld/v1/entities?type=Vehicle&amp;attrs=speed&amp;count=true'</pre>
+<span class="c"># only the vehicles that have a speed (q, an attribute alone: it exists)</span>
+curl 'http://localhost:1026/ngsi-ld/v1/entities?type=Vehicle&amp;q=speed'
+
+<span class="c"># some members of each entity (pick), and how many entities there are in all</span>
+curl 'http://localhost:1026/ngsi-ld/v1/entities?type=Vehicle&amp;pick=id,type,speed&amp;count=true'</pre>
+<p><code>attrs</code> - selection and projection in one - is deprecated: <code>q</code> selects, <code>pick</code>
+projects.</p>
 <p><code>count=true</code> puts the total in the <code>NGSILD-Results-Count</code> header of the response. A page is
 <code>limit</code> and <code>offset</code>; the <code>Link</code> headers point to the next and the previous
 one. A <code>q</code> on an attribute the deployment queries often wants an index -
 <a href="#docs/database-indexes">Database indexes</a>.</p>
+<p>What goes with <code>q</code> says how its names and values are read: <code>expandValues</code> (the values of
+these attributes are expanded with the <code>@context</code>), <code>jsonKeys</code> (the <code>[..]</code> under these
+attributes are JSON members, as sent) and <code>langProperties</code> (these attributes are LanguageProperties: the
+<code>[..]</code> under them is a language tag, compared as is with the <code>languageMap</code> keys - not NGSI-LD yet).
+In a URL each is a comma-separated list; in a POST Query body and a Subscription a string, comma-separated, or an
+array of strings, one name an item. A name is short or already expanded.</p>
+<pre><span class="c"># [fr] a language tag - urn:ngsi-ld:Street:1, whose name is {"fr": "Grand Place", "nl": "Grote Markt"}</span>
+curl 'http://localhost:1026/ngsi-ld/v1/entities?type=Street&amp;q=name%5Bfr%5D==%22Grand%20Place%22&amp;langProperties=name'
+
+<span class="c"># the same in a POST Query body, the list an array</span>
+curl http://localhost:1026/ngsi-ld/v1/entityOperations/query -H 'Content-Type: application/json' \
+  -d '{"type": "Query", "entities": [{"type": "Street"}], "q": "name[nl]==\"Grote Markt\"", "langProperties": ["name"]}'</pre>
+<p>Without <code>langProperties</code>, <code>[fr]</code> is a term - a member of a compound value - and the query
+finds nothing.</p>
 
 <h2 id="update"><span class="g-n">4</span>Update</h2>
 <pre><span class="c"># attributes added, or overwritten</span>
@@ -84,6 +103,24 @@ curl -X PATCH http://localhost:1026/ngsi-ld/v1/entities/urn:ngsi-ld:Vehicle:A100
 <code>mqtts://...</code>) works the same way with the MQTT bridge loaded - <code>--bridges mqtt</code>; without it
 such a subscription is refused. The subscription itself is read, patched and deleted at
 <code>/ngsi-ld/v1/subscriptions/{id}</code>.</p>
+<p>With <code>"accept": "application/geo+json"</code> a notification's <code>data</code> is a GeoJSON
+FeatureCollection, each Feature's <code>geometry</code> the value of the entity's <code>location</code>.
+<code>notification.geometryProperty</code> names another GeoProperty for it, as the <code>geometryProperty</code> URL
+parameter does for a query - proposed for the spec in TS 104 175 issue #67, an extension until it is adopted.
+Without a GeoJSON <code>accept</code> a <code>geometryProperty</code> is refused (400 BadRequestData). As for a query
+(§ 5.3.3.2), the geometry is taken before <code>pick</code>, <code>omit</code> and <code>attributes</code>: a projection
+that leaves the GeoProperty out still has it as the <code>geometry</code>, and it is in <code>properties</code> only
+when the projection keeps it.</p>
+<pre>curl -X POST http://localhost:1026/ngsi-ld/v1/subscriptions \
+  -H 'Content-Type: application/json' \
+  -d '{
+        "type": "Subscription",
+        "entities": [ { "type": "Drone" } ],
+        "notification": {
+          "geometryProperty": "position",
+          "endpoint": { "uri": "http://localhost:9977/notify", "accept": "application/geo+json" }
+        }
+      }'</pre>
 
 <h2 id="delete"><span class="g-n">6</span>Delete</h2>
 <pre>curl -X DELETE http://localhost:1026/ngsi-ld/v1/entities/urn:ngsi-ld:Vehicle:A100</pre>

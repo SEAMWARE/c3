@@ -6,7 +6,8 @@
 flat service table, a per-request state, a pipeline of hooks the application fills, a worker pool and coroutines for
 the requests that wait. It also carries the broker's clients - HTTP and HTTPS, a parallel multi-client, and cor://.
 Its HTTP server is libmicrohttpd or the built-in one of
-<a href="https://github.com/SEAMWARE-cor/corHttp" target="_blank" rel="noopener">corHttp</a>, chosen at build time. It is the
+<a href="https://github.com/SEAMWARE-cor/corHttp" target="_blank" rel="noopener">corHttp</a> - one or both in a build,
+<a href="#docs/lib-correst/backends">one of them run</a>. It also checks access tokens (JWT). It is the
 transport layer under coraine and has no NGSI-LD dependency of its own.</p>
 
 <figure class="g-fig">
@@ -99,9 +100,10 @@ int main(void)
 }</pre>
 <table class="gtable">
   <tr><th>Rule</th><th></th></tr>
-  <tr><td>wildcards</td><td><code>*</code> is one path segment - an id in URL form (<code>https://...</code>) included; a last <code>**</code> is greedy, the rest of the path. At most three, read in <code>corRest.in.wildcard[]</code>. Patterns are matched by character sums and pre-computed offsets, not <code>strcmp</code> on every route.</td></tr>
+  <tr><td>wildcards</td><td><code>*</code> is one path segment - an id in URL form (<code>https://...</code>), or an IRI that starts with
+<code>&lt;scheme&gt;:</code> and carries a <code>://</code> (<code>urn:x:aas:https://acme.example/ids/x</code>), included; a last <code>**</code> is greedy, the rest of the path. At most three, read in <code>corRest.in.wildcard[]</code>. Patterns are matched by character sums and pre-computed offsets, not <code>strcmp</code> on every route.</td></tr>
   <tr><td>HEAD, OPTIONS</td><td>every GET also serves HEAD (the body suppressed); every path gets an OPTIONS with its <code>Allow</code></td></tr>
-  <tr><td>404, 405</td><td>a path no route matches is a 404; a path registered for other verbs a 405 with <code>Allow</code>; an empty segment (<code>//</code>) a 400; a method that is no HTTP method a 400</td></tr>
+  <tr><td>404, 405</td><td>a trailing <code>/</code> is ignored - it never adds an empty segment that selects a longer route; a path no route matches is a 404 (<code>Unknown resource</code>, logged as a <code>W</code>, not an <code>E</code>); a path registered for other verbs a 405 with <code>Allow</code>; an empty segment (<code>//</code>) a 400; a method that is no HTTP method a 400</td></tr>
   <tr><td>URL parameters</td><td>registered with <code>corRestParamInit</code> / <code>corRestParamAdd</code>, each a name and a bit. A parameter not in the route's <code>supportedParams</code> is a 400 InvalidRequest; <code>~0</code> accepts any. Each parameter carries its bit, and <code>corRest.in.uriParamMask</code> is their OR. <code>?pretty=N</code> is taken out before the check and indents the JSON.</td></tr>
   <tr><td>a second listener</td><td><code>corRestListen(host, port, serviceV, n)</code>: plain HTTP, routes of its own, <code>corRest.listener</code> 1 - libmicrohttpd only</td></tr>
 </table>
@@ -123,7 +125,8 @@ coroutine that yields and resumes, keeps its own state.</p>
 </table>
 <p><b>Errors</b> are RFC 9457 problem details: <code>corRestProblem(status, type, title, fmt, ...)</code> sets them and
 logs the error with the caller's file and line; corRest builds the body - <code>type</code>, <code>title</code>,
-<code>status</code>, <code>detail</code>, and <code>out.problemExtras</code>' members. A routine that sets a problem and
+<code>status</code>, <code>detail</code>, and <code>out.problemExtras</code>' members. A title names what failed
+(<code>Unknown resource</code>), not the HTTP status phrase; <code>about:blank</code> keeps the phrase (RFC 9457 § 4.2.1). A routine that sets a problem and
 no status is answered 500. A problem found under the routine after it has its answer - a store that cannot keep a
 write, found as its lock is released - is raised with <code>corRestProblemLate(status, type, title, fmt, ...)</code>:
 after the routine returns it replaces the answer - the status and the problem - and drops the body, a stream and the
@@ -138,13 +141,16 @@ application sets; an unset hook does nothing.</p>
   <code>Content-Length</code> over <code>corRestSetMaxRequestSize</code>, 2 MiB by default), an upgrade refused.</li>
   <li>the route, looked up in the verb's vector.</li>
   <li><b>admit hook</b> (<code>corRestSetAdmitHook</code>) - is the request let in at all, before any 404, 405 or 415:
-  an auth plugin's place. Not asked for an in-process forward.</li>
+  an auth plugin's place. Not asked for an in-process forward, nor for a CORS preflight (an <code>OPTIONS</code> a
+  browser sends without credentials, and whose refusal would stop the request it asks for) - the request itself is
+  admitted as any other.</li>
   <li>415 - a POST, PUT or PATCH body that is not <code>application/json</code> or <code>application/ld+json</code>
   (PATCH also <code>application/merge-patch+json</code>).</li>
   <li><b>pre-parse hook</b>, the JSON parse (corJson) into <code>in.requestTree</code>, <b>parse hook</b>. A body that
   arrived as a tree (cor://) is not parsed; the key hook the pre-parse hook set is replayed over it.</li>
   <li>404, 405 - here, so that an unknown path costs no more.</li>
-  <li>the URL parameters, each checked and passed to the <b>param hook</b>.</li>
+  <li>the URL parameters, each checked and passed to the <b>param hook</b> - not for an <code>OPTIONS</code>: a
+  preflight carries the URL of the request it asks for, which checks them itself.</li>
   <li><b>pre-service hook</b> - tenant resolution and the like; false skips the routine.</li>
   <li>a POST, PUT or PATCH under <code>/ngsi-ld/</code> (or with an <code>ldOp</code>) without a valid JSON body: 400.</li>
   <li>the route's <code>payloadCheck</code>, then <b>the service routine</b>.</li>
@@ -210,7 +216,10 @@ corRestClientResponseCleanup(&amp;resp);</pre>
   <li><b>Addresses:</b> every address the name resolves to is tried in turn - <code>localhost</code> often resolves
   <code>::1</code> first while a listener is IPv4 only.</li>
   <li><b>TLS:</b> <code>corRestClientTlsInsecureSet(true)</code> accepts a certificate that does not verify (coraine's
-  <code>--insecureNotif</code>).</li>
+  <code>--insecureNotif</code>). <code>corRestClientTlsPinSet(sha256hex)</code> trusts one certificate, by its SHA-256,
+  instead of the CA store and the host name - for a client of one server whose self-signed certificate it knows
+  (corCep's <code>--broker-cert</code>). Both are process-wide; the multi engine makes its TLS context at its first
+  connection.</li>
   <li><b>Proxy</b> (<code>COR_WITH_CLIENT_PROXY</code>, on by default): none until <code>corRestClientProxyFromEnv()</code>
   (<code>https_proxy</code>, <code>http_proxy</code>, <code>no_proxy</code>, lower case first) or
   <code>corRestClientProxySet()</code>. <code>https</code> goes through a <code>CONNECT</code> tunnel, <code>http</code> to the
@@ -236,6 +245,23 @@ for (int i = 0; i &lt; n; i++)
 }
 
 corRestClientMultiDestroy(mP);</pre>
+
+<h2 id="jwt">Access tokens (JWT)</h2>
+<pre>CorRestJwtCheck corRestJwtVerify(const char* token, const CorRestJwtExpect* expectP, CorAlloc* kaP, CorNode** claimsPP);
+const char*     corRestJwtCheckString(CorRestJwtCheck check);
+bool            corRestJwkLoad(char* jwksText, void (*changed)(void), char* errorBuf, int errorBufSize);
+int             corRestJwkCount(void);
+void            corRestJwkRelease(void (*changed)(void));
+char*           corRestFetch(const char* where, CorAlloc* kaP, char* errorBuf, int errorBufSize);
+void            corRestJwtCacheInit(void (*ref)(void* identity), void (*unref)(void* identity));
+void*           corRestJwtCacheGet(const char* token, int len);</pre>
+<p>A JWT (RFC 7519, compact JWS) checked: the signature - RS256 or ES256 - against a JWK Set (RFC 7517), then
+<code>exp</code>, <code>nbf</code>, <code>iss</code>, <code>aud</code>. The key set is one per process, replaced whole by
+<code>corRestJwkLoad</code> (a refresh thread) while other threads verify against it. <code>corRestFetch</code> reads a
+JWK Set, or any document, from <code>http(s)://</code>, <code>file://</code> or a path - blocking, never on a request's
+path. <code>corRestJwtCache*</code> keeps the tokens checked already, each with the application's identity for it,
+emptied when the key set changes. Used by coraine's auth plugins and by corCep; <code>make COR_WITH_JWT=0</code>
+leaves it out.</p>
 
 <h2 id="cor">cor://</h2>
 <p>The broker's API over the cor binary format (<a href="#docs/cor-protocol">The cor format and cor://</a>): the same
@@ -269,18 +295,23 @@ else
 </table>
 
 <h2 id="backends">The HTTP backends</h2>
-<p>Two, exactly one in a build: <code>make COR_HTTP_SERVER=mhd</code> (libmicrohttpd, the default) or
-<code>COR_HTTP_SERVER=builtin</code> (<a href="#docs/lib-corhttp">corHttp</a>). The service table, the pipeline, the
+<p>Two: <code>make COR_HTTP_SERVER=mhd</code> (libmicrohttpd, the default), <code>COR_HTTP_SERVER=builtin</code>
+(<a href="#docs/lib-corhttp">corHttp</a>), or <code>COR_HTTP_SERVER=both</code> - both in one build, and
+<code>corRestBackendSelect("mhd" | "builtin")</code>, once at start before any other corRest call, picks the one the
+process runs (libmicrohttpd without a call; coraine's <code>--httpServer</code>). A build with one server calls it
+directly; with both, every call goes through the table of the server selected. The service table, the pipeline, the
 worker pool and the response headers - their set and their order - are one implementation for both. What differs:
-TLS and a second listener are libmicrohttpd's only; event loops (<code>corRestHttpLoopsSet</code>, coraine's
+TLS (<code>corRestHttpsServerCredentialsSet(keyPem, certPem)</code> before <code>corRestStart</code>, coraine's
+<code>--https</code>) and a second listener are libmicrohttpd's only; event loops (<code>corRestHttpLoopsSet</code>, coraine's
 <code>--httpLoops</code>), coroutines and the inline post-response phase are corHttp's only; libmicrohttpd's memory per
 connection is <code>corRestConnectionMemorySet</code>. A build asked for TLS without it refuses to start.</p>
 <ul>
   <li><b>libmicrohttpd</b> runs its own pool of epoll threads and finishes a request (the post-response phase) on its
-  I/O thread.</li>
+  I/O thread. Its epoll mode needs corLibs' patch <code>0002-epoll-drain-timeout</code> (<code>tools/mhd</code>): without
+  it a full batch of events waits the whole timeout again.</li>
   <li><b>corHttp</b> runs <code>corRestHttpLoopsSet(n)</code> loops - called before <code>corRestInit</code>, 1 by default,
   clamped to 1-64. Each loop has its own epoll, its own share of the connection slots and its own resume queue; the
-  first loop alone listens and deals the connections out in turn, and a connection stays with its loop for its whole
+  first loop alone listens - set up last, so the port opens when every loop can answer - and deals the connections out in turn, and a connection stays with its loop for its whole
   life. A stop wakes every loop at once. Measured 2026-09-15 on 8 cores with 319-byte responses: one loop used 4.4 of
   the cores and libmicrohttpd 7.9, at 70.7 us per request against 89.0.</li>
 </ul>
@@ -288,13 +319,15 @@ connection is <code>corRestConnectionMemorySet</code>. A build asked for TLS wit
 <h2 id="build">Building</h2>
 <pre>make                              <span class="c"># libcorRest.a and .so, and the test server corRestTest</span>
 make COR_HTTP_SERVER=builtin      <span class="c"># corHttp instead of libmicrohttpd</span>
+make COR_HTTP_SERVER=both         <span class="c"># both, one selected at start</span>
+make COR_WITH_JWT=0               <span class="c"># without the access-token check</span>
 make di                           <span class="c"># debug + install</span>
 make clientLifetimeTest           <span class="c"># a client response's lifetime, under AddressSanitizer</span>
 make COR_WITH_CLIENT_PROXY=0      <span class="c"># without the client's proxy</span>
 make COR_WITH_COR_PROTOCOL=0      <span class="c"># without cor://</span>
 make COR_WITH_STREAM=0            <span class="c"># without streamed responses</span></pre>
 <p>Sibling repositories, linked as <code>../&lt;lib&gt;/lib&lt;lib&gt;.a</code>; the system libraries are OpenSSL
-(<code>ssl</code>, <code>crypto</code>), pthread, libm, and libmicrohttpd in an <code>mhd</code> build. With <code>COR_HTTP_SERVER=builtin</code> a consumer links
+(<code>ssl</code>, <code>crypto</code>), pthread, libm, and libmicrohttpd in an <code>mhd</code> or <code>both</code> build. With <code>builtin</code> or <code>both</code> a consumer links
 <code>../corHttp/libcorHttp.a</code> as well - an archive cannot hold another one.
 <code>test/funcTests/</code> runs a handful of cases against <code>corRestTest</code>; the rest is tested through coraine's
 functional suite.</p>

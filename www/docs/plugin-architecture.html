@@ -52,7 +52,7 @@ authorization are shared objects, chosen at start-up. A new one is written witho
     <rect x="630" y="200" width="210" height="80" rx="8" style="fill: none; stroke: var(--line); stroke-width: 1.5;"/>
     <text x="646" y="224" style="fill: var(--accent-2); font-weight: 600;">History (TRoE)</text>
     <text x="646" y="244" style="fill: var(--muted); font-family: var(--mono); font-size: 12px;">--troe</text>
-    <text x="646" y="264" style="fill: var(--muted); font-size: 12px;">none, corDB, ramDB, timescale</text>
+    <text x="646" y="264" style="fill: var(--muted); font-size: 12px;">none, corDB, ramDB, timescale, mongoc</text>
 
     <line x1="550" y1="140" x2="630" y2="110" style="stroke: var(--line); stroke-width: 1.5;"/>
     <line x1="550" y1="220" x2="630" y2="240" style="stroke: var(--line); stroke-width: 1.5;"/>
@@ -61,7 +61,7 @@ authorization are shared objects, chosen at start-up. A new one is written witho
     <rect x="330" y="310" width="220" height="72" rx="8" style="fill: none; stroke: var(--line); stroke-width: 1.5;"/>
     <text x="346" y="334" style="fill: var(--accent-2); font-weight: 600;">Bridges</text>
     <text x="346" y="354" style="fill: var(--muted); font-family: var(--mono); font-size: 12px;">--bridges</text>
-    <text x="346" y="372" style="fill: var(--muted); font-size: 12px;">mqtt, modbus, dds, ckan, opcua ...</text>
+    <text x="346" y="372" style="fill: var(--muted); font-size: 12px;">mqtt, modbus, dds, ckan, aas, opcua, cep ...</text>
     <line x1="440" y1="270" x2="440" y2="310" style="stroke: var(--line); stroke-width: 1.5;"/>
     <line x1="550" y1="346" x2="620" y2="346" style="stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 5 4;"/>
     <text x="630" y="342" style="fill: var(--muted); font-size: 12px;">how the broker reaches a wire</text>
@@ -77,10 +77,10 @@ bridge carries values to and from something that is not an NGSI-LD client, and a
 <table class="gtable">
   <tr><th>Kind</th><th>Loaded by</th><th>From <code>&lt;base&gt;/</code></th><th>Register symbol, fills</th><th>Active</th><th>Bundled</th></tr>
   <tr><td>current state</td><td><code>--database</code>, <code>-db</code></td><td><code>db/currentState/</code></td><td><code>dbRegister</code>, <code>DbDriver</code></td><td>one</td><td><code>mongoc</code> (default), <code>corDB</code>, <code>ramDB</code></td></tr>
-  <tr><td>history (TRoE)</td><td><code>--troe</code></td><td><code>troe/temporal/</code></td><td><code>troeRegister</code>, <code>TroeDriver</code></td><td>one</td><td><code>none</code> (default), <code>corDB</code>, <code>ramDB</code>, <code>timescale</code></td></tr>
+  <tr><td>history (TRoE)</td><td><code>--troe</code></td><td><code>troe/temporal/</code></td><td><code>troeRegister</code>, <code>TroeDriver</code></td><td>one</td><td><code>none</code> (default), <code>corDB</code>, <code>ramDB</code>, <code>timescale</code>, <code>mongoc</code> (coraine after 0.8.0)</td></tr>
   <tr><td>API services</td><td><code>--apiPlugins</code>, <code>-api</code></td><td><code>api/</code></td><td><code>apiRegister</code>, <code>ApiPlugin</code></td><td>up to 16</td><td><code>admin</code></td></tr>
   <tr><td>transport</td><td><code>--transports</code></td><td><code>transport/</code></td><td><code>transportRegister</code>, <code>TransportDriver</code></td><td>up to 4</td><td><code>ws</code> - <a href="#docs/websocket">WebSocket</a></td></tr>
-  <tr><td>bridge</td><td><code>--bridges</code>, <code>-br</code></td><td><code>bridge/</code></td><td><code>bridgeRegister</code>, <code>BridgeDriver</code></td><td>up to 8</td><td><code>loopback</code>; <code>mqtt</code>, <code>modbus</code>, <code>dds</code>, <code>ckan</code>, <code>opcua</code> from their own repositories</td></tr>
+  <tr><td>bridge</td><td><code>--bridges</code>, <code>-br</code></td><td><code>bridge/</code></td><td><code>bridgeRegister</code>, <code>BridgeDriver</code></td><td>up to 8</td><td><code>loopback</code>; <code>mqtt</code>, <code>modbus</code>, <code>dds</code>, <code>ckan</code>, <code>aas</code>, <code>opcua</code>, <code>cep</code> from their own repositories</td></tr>
   <tr><td>auth</td><td><code>--auth</code></td><td><code>auth/</code></td><td><code>authRegister</code>, <code>AuthDriver</code></td><td>one at most</td><td><code>fdsc</code>, <code>oidc</code> - <a href="#docs/authorization">Authorization</a></td></tr>
 </table>
 </div>
@@ -91,7 +91,7 @@ are not plugins - they are built into corRest.</p>
 plugin's own <code>troeRegister</code> - the same store, the same lock, the same log - so it needs
 <code>--database corDB</code>; with another store the broker stops: <code>TRoE 'corDB' keeps the history inside the
 corDB store - it needs --database corDB (not '&lt;store&gt;')</code>. Another store's history goes to an external server
-(<code>timescale</code>).</p>
+(<code>timescale</code>, or <code>mongoc</code> after 0.8.0).</p>
 </div>
 <div class="g-callout">
 <p><b>A transport is not a bridge.</b> A transport - like HTTP and cor:// - is how a client reaches the broker's
@@ -109,7 +109,8 @@ A bridge never answers a request.</p>
   <tr><td><code>corDB</code></td><td>history</td><td>the history inside the corDB store; on disk with <code>--dbDir</code></td></tr>
   <tr><td><code>ramDB</code></td><td>history</td><td>a ring of the most recent TRoE events in RAM, nothing on disk, shown by <code>/admin/troe/dump</code> - dev and test</td></tr>
   <tr><td><code>timescale</code></td><td>history</td><td>TimescaleDB / PostgreSQL (hypertables)</td></tr>
-  <tr><td><code>admin</code></td><td>API</td><td><code>/admin/health</code>, <code>/admin/version</code>, <code>/admin/log</code> (GET, PUT, POST, PATCH, DELETE for <code>verbose</code>, <code>info</code> and <code>traceLevels</code>), <code>/admin/tenants</code>, <code>/admin/plugins</code>, <code>/admin/bridges/{bridge}/inventory</code>, <code>/admin/config</code> (every option, a secret masked)</td></tr>
+  <tr><td><code>mongoc</code></td><td>history</td><td>MongoDB, on a time-series collection; the libraries of the current-state <code>mongoc.so</code>, nothing more (coraine after 0.8.0)</td></tr>
+  <tr><td><code>admin</code></td><td>API</td><td><code>/admin/health</code>, <code>/admin/version</code>, <code>/admin/log</code> (GET, PUT, POST, PATCH, DELETE for <code>verbose</code>, <code>info</code> and <code>traceLevels</code>), <code>/admin/log/lines</code> (the recent log, kept in memory), <code>/admin/tenants</code>, <code>/admin/plugins</code>, <code>/admin/bridges/{bridge}/inventory</code>, <code>/admin/config</code> (every option, a secret masked), <code>/admin/probes</code> (what the code decided, for the functional tests)</td></tr>
   <tr><td><code>ws</code></td><td>transport</td><td>WebSocket, upgraded from <code>GET /ngsi-ld/v1/ws</code> on the HTTP port</td></tr>
   <tr><td><code>fdsc</code></td><td>auth</td><td>the FIWARE Data Space Connector's tokens and policies, decided as Data Space Connector 10.87.0 decides them; libcrypto</td></tr>
   <tr><td><code>oidc</code></td><td>auth</td><td>an OpenID provider's access tokens (Keycloak, ...; RS256/ES256 against its JWK Set) and two roles in them, one reading, one writing - decided per request, no policies; libcrypto</td></tr>
@@ -117,10 +118,12 @@ A bridge never answers a request.</p>
   <tr><td><code>mqtt</code></td><td>bridge</td><td>libmosquitto: notifications to <code>mqtt://</code> and <code>mqtts://</code> endpoints (TS 104 243) - which need <code>--bridges mqtt</code> - and MQTT topics to attributes, both ways (<a href="#docs/mqtt-bridge">MQTT bridge</a>)</td></tr>
   <tr><td><code>modbus</code></td><td>bridge</td><td>Modbus TCP registers and coils, polled in, attribute writes out; libc only (<a href="#docs/modbus-bridge">Modbus bridge</a>)</td></tr>
   <tr><td><code>dds</code></td><td>bridge</td><td>DDS topics and entity attributes, through the DDS Enabler (<a href="#docs/dds">DDS</a>). It links 21.4 MiB over nine libraries, against the broker's own 4.28 MiB over three; an image that carries it and never loads it costs that disk space and nothing else.</td></tr>
-  <tr><td><code>ckan</code></td><td>bridge</td><td>an open data portal's datasets (CKAN's API) read into entities; built by <code>coraine-build --bridges ckan</code></td></tr>
+  <tr><td><code>ckan</code></td><td>bridge</td><td>an open data portal's datasets (CKAN's API) read into entities; libc only (<a href="#docs/ckan-bridge">CKAN bridge</a>)</td></tr>
+  <tr><td><code>aas</code></td><td>bridge</td><td>an Asset Administration Shell server (AAS HTTP/REST API, IDTA Part 2, V3): shells and submodels as AssetChannel entities, written attributes back, Operations as services; a prototype (<a href="https://github.com/SEAMWARE-cor/corAasBridge" target="_blank" rel="noopener">corAasBridge</a>)</td></tr>
   <tr><td><code>opcua</code></td><td>bridge</td><td>an OPC UA server through open62541, with certificates, a trust list, a user and password; built by <code>coraine-build --bridges opcua</code></td></tr>
+  <tr><td><code>cep</code></td><td>bridge</td><td>not a transport: <a href="https://github.com/SEAMWARE/corCep" target="_blank" rel="noopener">corCep</a>'s rule engine, in process. It claims the notification scheme <code>inproc</code>; its subscriptions name <code>inproc://cep/notify/&lt;secret&gt;/&lt;n&gt;</code>, and the broker hands their notifications over after the response - no HTTP. Its reads and actions are NGSI-LD requests to the broker (HTTP on 127.0.0.1). Built by the corLibs umbrella against the broker's own cor-libs; in the image, loaded only on <code>--bridges cep</code> (<a href="https://github.com/SEAMWARE/coraine/blob/main/doc/cep-plugin.md" target="_blank" rel="noopener">The rule engine in the broker</a>)</td></tr>
 </table>
-<p>The ordinary image ships <code>modbus</code> and <code>dds</code>, each loaded only when
+<p>The ordinary image ships <code>modbus</code>, <code>dds</code>, <code>ckan</code>, <code>aas</code> and <code>cep</code>, each loaded only when
 <code>--bridges</code> names it. The broker itself does not link libmosquitto.</p>
 
 <h2 id="where">Where plugins are loaded from</h2>
@@ -129,11 +132,11 @@ A bridge never answers a request.</p>
 <code>coraine -u</code> ends with the directory it uses.</p>
 <pre>/opt/seamware/plugins/
 ├── db/currentState/    mongoc.so  corDB.so  ramDB.so
-├── troe/temporal/      none.so  ramDB.so  timescale.so      <span class="c"># --troe corDB is corDB.so above</span>
+├── troe/temporal/      none.so  ramDB.so  timescale.so  mongoc.so   <span class="c"># --troe corDB is corDB.so above; mongoc.so after 0.8.0</span>
 ├── api/                admin.so
 ├── transport/          ws.so
 ├── auth/               fdsc.so  oidc.so
-└── bridge/             loopback.so  mqtt.so  modbus.so  dds.so  ckan.so  opcua.so</pre>
+└── bridge/             loopback.so  mqtt.so  modbus.so  dds.so  ckan.so  aas.so  opcua.so  cep.so</pre>
 <p>A name with a <code>/</code> in it is a path, and skips the base directory - a freshly built <code>.so</code>
 straight from a build tree:</p>
 <pre>coraine --database ../corDB/obj/debug/corDB.so</pre>

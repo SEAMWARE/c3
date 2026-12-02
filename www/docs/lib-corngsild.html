@@ -8,7 +8,7 @@ the distributed operations. It plugs into <a href="#docs/lib-correst">corRest</a
 leaves storage to the broker - coraine is the broker built on it.</p>
 
 <h2 id="place">Where it sits</h2>
-<p>corNgsild is the largest of the libraries - 118 headers, 101 source files. Below it are
+<p>corNgsild is the largest of the libraries - 120 headers, 103 source files. Below it are
 <a href="#docs/lib-correst">corRest</a> (the request, its arena, the HTTP client) and
 <a href="#docs/lib-corjsonld">corJsonld</a> (the <code>@context</code>s and the expansion); above it, the broker
 supplies what it does not own:</p>
@@ -83,9 +83,9 @@ post-response hook. The broker's own hooks (tenant, auth, metrics) run around th
   <tr><td>pre-dispatch</td><td>releases a Snapshot or EntityMap pin left behind, zeroes <code>corNgsild</code>, sets <code>limit</code> to 20</td></tr>
   <tr><td>param hook</td><td>each URL parameter into its <code>corNgsild</code> field; a parameter outside the route's accepted set (<code>LD_PARAMS_*</code>, <code>ldParams.h</code>) corRest has already refused (400). <code>ldContextResolve</code> takes the <code>@context</code> of the Link header, else the default user context, else the core</td></tr>
   <tr><td>key hook</td><td><code>ldParseKeyHook</code>, corJson's key hook, installed by the pre-payload-parse hook for a route that has an <code>LdOp</code>: each member's term id as it is parsed</td></tr>
-  <tr><td>parse hook</td><td>the <code>@context</code> rules (Link header vs body, <code>application/ld+json</code>, a batch's per-element contexts - a missing one is a <code>BadRequestData</code>, an unreachable one 504), checks on the raw names, <code>corLdExpandEntityTree</code> for entity data or <code>corLdExpandTree</code>, <code>@id</code>/<code>@type</code> aliases, system attributes stripped, Scopes made canonical, <code>ldNormalizeInput</code>. Skipped for <code>/jsonldContexts</code>, a <code>.../value</code> body and a route declared plain JSON</td></tr>
+  <tr><td>parse hook</td><td>the <code>@context</code> rules (Link header vs body, <code>application/ld+json</code>, a batch's per-element contexts - a missing one, or an element breaking the Link / <code>Content-Type</code> rule, is that element's <code>BadRequestData</code> in the batch's 207 while the others are processed, an unreachable one 504), checks on the raw names, <code>corLdExpandEntityTree</code> for entity data or <code>corLdExpandTree</code>, <code>@id</code>/<code>@type</code> aliases, system attributes stripped, Scopes made canonical, <code>ldNormalizeInput</code>. Skipped for <code>/jsonldContexts</code>, a <code>.../value</code> body and a route declared plain JSON</td></tr>
   <tr><td>service routine</td><td>the broker's, calling the library: <code>ldCheckEntity</code>, <code>ldApiEntityToDbModel</code>, <code>ldEntityMerge</code>, the reg cache matchers, <code>ldNotifyDefer</code>, <code>ldError</code></td></tr>
-  <tr><td>render hook</td><td>a single-entity distributed write's 207 with nothing succeeded flattened to its error (one error, or all 404); storage form to API form, system attributes, language, concise / simplified / temporal / aggregated, GeoJSON; compaction with the response's context; the Link header or an <code>@context</code> member</td></tr>
+  <tr><td>render hook</td><td>a single-entity distributed write's 207 with nothing succeeded flattened to its error (one error, or all 404); storage form to API form, system attributes, language, concise / simplified / temporal / aggregated, GeoJSON; compaction with the response's context; the Link header or an <code>@context</code> member. A <code>HEAD</code> answers 204 with no body on success (TS 104-176 § 5) - one that creates, as <code>HEAD /entityMaps</code>, keeps its 201</td></tr>
   <tr><td>post-response</td><td>the broker calls <code>ldNotifyDispatchPending</code>, <code>ldCsrSubDispatchPending</code>, <code>ldRegCacheProbePending</code> and the request releases - after the response is on the wire</td></tr>
 </table>
 
@@ -174,9 +174,9 @@ Append), <code>ldEntityAttrsSet</code>, and the subscription matchers.</p>
 render hook applies them to the response tree, in this order:</p>
 <table class="g-opts">
   <tr><th>Header</th><th></th></tr>
+  <tr><td>ldStripSysAttrs</td><td><code>createdAt</code>/<code>modifiedAt</code> out, without <code>?options=sysAttrs</code> - before <code>ldEntityToApi</code>, which would render each as an ISO string (for the temporal representations, after them)</td></tr>
   <tr><td>ldEntityToApi</td><td>storage form to API form (skipped for a route that sets <code>corNgsild.rawResponse</code>)</td></tr>
-  <tr><td>ldStripSysAttrs</td><td><code>createdAt</code>/<code>modifiedAt</code> out, without <code>?options=sysAttrs</code> (for the temporal representations, after them)</td></tr>
-  <tr><td>ldLangReduce</td><td>a LanguageProperty reduced to one language, <code>?lang=</code></td></tr>
+  <tr><td>ldLangReduce</td><td>a LanguageProperty reduced to one language, <code>?lang=</code> - Accept-Language syntax (§ 7.2.7, RFC 9110 § 12.5.4): ranges best quality value first, <code>q=0</code> not acceptable; per range the key with that tag (case-insensitive), else a key the range is a prefix of (RFC 4647); <code>*</code> or no match the default (<code>@none</code>, then <code>en</code>, then the first key)</td></tr>
   <tr><td>ldRender</td><td><code>ldToConcise</code>, <code>ldToSimplified</code></td></tr>
   <tr><td>ldToTemporalValues, ldToAggregatedValues</td><td>the temporal representations (§ 4.5.8, § 4.5.20)</td></tr>
   <tr><td>ldToGeoJson</td><td><code>application/geo+json</code></td></tr>
@@ -193,12 +193,15 @@ as its <code>LdAttrType</code> (<a href="#docs/cor-protocol">The cor format and 
 <table class="g-opts">
   <tr><th>Language</th><th>Parse</th><th>Match</th></tr>
   <tr><td>q</td><td><code>LdQNode* ldQParse(const char* q, CorAlloc* kaP)</code> - NULL with the error raised; <code>ldQParseStored</code> for a q read back from storage</td><td><code>ldEntityMatchQ(entityP, node)</code>; <code>ldEntityMatchQEx</code> with a fetcher for linked-entity sub-queries</td></tr>
-  <tr><td>type (§ 4.17)</td><td><code>ldTypeExprParse</code> - OR of AND groups</td><td><code>ldEntityMatchType</code></td></tr>
+  <tr><td>type (§ 4.17)</td><td><code>ldTypeExprParse</code> - OR of AND groups; brackets only around an OR element, checked against the grammar (§ 7.2.2) before the split - malformed, or an empty type, is a 400</td><td><code>ldEntityMatchType</code></td></tr>
   <tr><td>scopeQ</td><td><code>ldScopeExprParse</code></td><td><code>ldEntityMatchScope</code>, <code>ldScopePatternMatch</code></td></tr>
   <tr><td>georel</td><td><code>ldGeoRelParse</code></td><td>the broker's <code>LdGeoMatchFunc</code> - the library carries no geometry engine</td></tr>
-  <tr><td>orderBy (§ 4.23)</td><td>into <code>corNgsild.orderByV</code></td><td><code>ldOrderSort</code>, sorts an entity array in place</td></tr>
+  <tr><td>orderBy (§ 4.23)</td><td>into <code>corNgsild.orderByV</code>; outside the local scope a 400 <code>BadRequestData</code> (§ 10.4.3.4), unless <code>ldOrderDistributed</code> (<a href="#docs/options/orderDistributed">--orderDistributed</a>); <code>collation=</code> a well-formed BCP 47 tag, else a 400</td><td><code>ldOrderSort</code>, sorts an entity array in place - strings by ICU's collator in a <code>COR_WITH_ICU=1</code> build, else by corBase's <code>corCollate</code> (<a href="#docs/lib-corbase">corBase</a>)</td></tr>
 </table>
-<p>A q's tree (<code>LdQ.h</code>) is what a database plugin translates for its own query; <code>ldQStripLinked</code>
+<p>In a q, the name after an attribute path's last dot may be a member of the attribute - <code>observedAt</code>,
+<code>valueType</code>, <code>objectType</code>, <code>unitCode</code> - compared itself (<code>LdQTerm.memberLeaf</code>);
+<code>[*]</code> resolves on a LanguageProperty only; a quoted DateTime compares as a time against a time.
+A q's tree (<code>LdQ.h</code>) is what a database plugin translates for its own query; <code>ldQStripLinked</code>
 gives the part it can evaluate (no linked-entity terms), <code>ldQAttrs</code> every attribute a q names,
 <code>ldQRender</code> / <code>ldQRenderStored</code> a q back to a string, compacted for a response or expanded for
 storage. <code>ldExpandParams</code> expands the names of the vocabulary-bearing URL parameters (type, pick, omit,
@@ -252,6 +255,10 @@ and the like pass; Content-Type, an @context Link, Prefer, NGSILD-Tenant and NGS
 are skipped. A value <code>urn:ngsi-ld:request</code> takes the triggering request's header with
 <code>fromRequest</code> true, and is left out without one (a periodic tick, a notification re-dispatched from a Context
 Source).</p>
+<p>A GeoJSON notification (<code>notification.endpoint.accept</code> <code>application/geo+json</code>) takes its
+Features' geometry from <code>notification.geometryProperty</code>, else <code>location</code> - before
+<code>pick</code>/<code>omit</code>, as a query does; a <code>geometryProperty</code> without a GeoJSON accept, or one the
+subscription's own projection removes, is a 400 <code>BadRequestData</code>.</p>
 <p>Three more hooks: <code>ldNotifyFilterHook</code> removes the entities a subscriber may not read (coraine's auth
 plugin; a notification left empty is not sent), <code>ldNotifyStatsHookSet</code> counts each send,
 <code>ldLinkedEntitiesHookSet</code> does a notification's <code>join</code>. The counters
@@ -346,7 +353,7 @@ on a bridge, a cache rebuilt from the store - expands with <code>ldDefaultContex
 <h3 id="build">Building it</h3>
 <table class="g-opts">
   <tr><th>make variable</th><th></th></tr>
-  <tr><td>COR_WITH_ICU=1</td><td>links ICU for the collation <code>orderBy</code> with <code>collation</code> names; off by default - three shared libraries, 39.2 MiB (the makefile's figure). coraine's CMake option <code>COR_FEATURE_ICU_COLLATION</code> must match</td></tr>
+  <tr><td>COR_WITH_ICU=1</td><td>links ICU for the collation <code>orderBy</code> with <code>collation</code> names, every locale ICU knows - three shared libraries, 39.2 MiB (the makefile's figure). Off by default: without it <code>corCollate</code> orders (root, <code>sv</code>, <code>de-u-co-phonebk</code>, <code>-u-kn</code>). coraine's CMake option <code>COR_FEATURE_ICU_COLLATION</code> must match</td></tr>
   <tr><td>COR_WITH_EVENT_STREAM=0</td><td>leaves out the event-stream endpoint (<code>urn:ngsi-ld:self</code>); 1 is the default</td></tr>
   <tr><td>EXTRA_CFLAGS</td><td>added last to the compile line, for an instrumented build</td></tr>
 </table>

@@ -90,7 +90,16 @@ participants it finds:</p>
   <li><b>Discovery is DDS's own</b>: multicast (239.255.0.1) plus the participants on this host. It reaches the
   participants on the same host and on the same network segment; it does not cross a router, a VPN or a NAT.</li>
   <li><code>shm</code> reaches only participants on the same host and sharing <code>/dev/shm</code> - a container
-  without <code>--ipc=host</code> does not.</li>
+  without <code>--ipc=host</code> does not. And only those running as the same user: Fast DDS makes its segments mode
+  0644, so a ROS 2 container running as root is found but sends nothing readable - its endpoints are discovered, its
+  samples never arrive. Run it as the broker's user (<code>docker run --user $(id -u):$(id -g) -e HOME=/tmp ...</code>).</li>
+  <li>A firewall on this host that drops the multicast makes Fast DDS's UDP send fail with EPERM, retried about every
+  100 ms. Cloudflare WARP's leak protection does this to multicast on the LAN even with the LAN excluded from the
+  tunnel (<code>warp-cli tunnel ip add 224.0.0.0/4</code> excludes the multicast). Participants on this host are still
+  found (shared memory, loopback); the ones on the LAN are not. The log says so in one line, <code>dds: a UDP send
+  refused by this machine's firewall (EPERM) ...</code>.</li>
+  <li>The Enabler's and Fast DDS's messages go to the broker's log, and only there. One repeated is logged once a
+  minute, with how many were left out.</li>
   <li><code>whitelist-interfaces</code> takes addresses, not interface names. With none of them on this host, the
   participant finds nothing; Fast DDS logs <code>All whitelist interfaces were filtered out</code>.</li>
   <li>A ROS 2 Discovery Server, unicast initial peers and Fast DDS XML profiles are not reachable through this

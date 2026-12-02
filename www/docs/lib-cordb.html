@@ -22,7 +22,9 @@ broker checks the interface stamp, then calls <code>dbRegister</code>, which fil
 corDB's functions - entities and batches, subscriptions, registrations, the document store, NGSI-LD Snapshots,
 the hosted <code>@context</code>s, the declared indexes, tenant drop and release, and the geo-match callbacks. A
 slot left NULL is an operation the plugin does not have; a build without subscriptions or registrations
-(<code>COR_FEATURE_SUBSCRIPTIONS=0</code>, <code>COR_FEATURE_REGISTRATIONS=0</code>) leaves those slots NULL.</p>
+(<code>COR_FEATURE_SUBSCRIPTIONS=0</code>, <code>COR_FEATURE_REGISTRATIONS=0</code>) leaves those slots NULL. A broker
+built without corDB (<code>--features CORDB=OFF</code>, the makefile's <code>COR_WITH_CORDB=0</code>) refuses all three, and its
+<code>--database</code> defaults to the store it has; a broker without mongoc defaults to <code>corDB</code>.</p>
 
 <h2 id="store">The store</h2>
 <p>A tenant's data is one <code>CorDbStore</code> (<code>corDbStore.h</code>), made on the tenant's first use and hung
@@ -55,6 +57,11 @@ on <code>Tenant.pluginData</code>. Its tree is an object of three arrays:</p>
   no type or with types in OR walks the store. Built by the first query that can use it, under the read lock; not
   on disk. 48 bytes for each type of each entity. <code>make COR_FEATURE_TYPE_INDEX=0</code> leaves it out.</td></tr>
   <tr><td>declared value indexes</td><td>below, <a href="#docs/lib-cordb/value-indexes">Declared indexes</a></td></tr>
+  <tr><td>document id</td><td>per collection of the document store (Service Executions, the declared indexes' documents,
+  ...): the same predecessor table as the entity id's, so a create, retrieve, replace, merge, delete and a replayed
+  record find a document in O(1) (<code>corDbDocIndex.c</code>). Built on a collection's first write; until then a read
+  walks it. Service Execution, a document written three or four times, runs 45 600 services/s, the same over 3 s and
+  over 20 s (one core, 2026-11-18).</td></tr>
 </table>
 <p>A debug build checks every indexed query against a walk of the whole store and aborts on a difference. Out of
 memory, an index is dropped and queries walk the store.</p>
@@ -168,7 +175,12 @@ taken, before the lock; under it only the header is finished and the body copied
 │   ├── snap-000041.cor     <span class="c"># the store as of sequence 41</span>
 │   ├── log-000041.cor      <span class="c"># every record since snapshot 41</span>
 │   └── hist-000001.cor     <span class="c"># with --troe corDB: the history</span>
-└── tenant1/</pre>
+├── tenant1/
+└── _r-&lt;tenant&gt;/           <span class="c"># a reserved tenant (coraine --reservedTenants, corCep's rules)</span></pre>
+<p>A reserved tenant's directory is <code>_r-&lt;tenant&gt;</code>, apart from every ordinary tenant's, which never holds a
+<code>_</code>; found at start, it reserves the name. Ordinary data wins: an ordinary tenant's directory under a reserved
+name keeps the name ordinary (a warning, the broker starts), and the <code>_r-&lt;tenant&gt;</code> beside it is left alone
+(an error in the log, nothing deleted).</p>
 <ul>
   <li><b>The open segment is mapped</b> (<code>mmap</code>, <code>MAP_SHARED</code>, 1.25 GiB of address space) and the
   file allocated ahead of its records 4 MiB at a time with <code>posix_fallocate</code> - so a full disk is an error at
@@ -258,7 +270,11 @@ at corDB's write sites, not from the broker's TRoE events: current state overwri
   with an unchanged value appends one too - it changes <code>modifiedAt</code>. A replace records only what it wrote.</li>
   <li>A deleted attribute instance appends a tombstone (the value <code>urn:ngsi-ld:null</code> and
   <code>deletedAt</code>); the Scope is recorded as a Property; entity events - created, replaced, deleted - are
-  records of their own, and a deleted entity's history stays.</li>
+  records of their own, and a deleted entity's history stays. A tombstone has no value: no <code>q</code>
+  comparison matches it, an existence term does.</li>
+  <li>A replace carries over an instance that has the stored one's <code>modifiedAt</code> - unless that time is the
+  write's own, as for an entity a batch names more than once (each state its own, § 10.3.3.3): then the content
+  decides.</li>
   <li>Under the write lock a write only <b>queues</b> its history; whoever releases the lock drains the queue under
   the tenant's history mutex - the index in RAM and <code>hist-N.cor</code> - before the response. A temporal read
   drains first.</li>
@@ -270,7 +286,8 @@ at corDB's write sites, not from the broker's TRoE events: current state overwri
 <code>POST /temporal/entityOperations/query</code>, with <code>timeproperty</code>, <code>timerel</code>,
 <code>lastN</code> / <code>firstN</code> / <code>offsetN</code>, <code>q</code> and the geo-query - and writes it
 (<code>POST /temporal/entities</code>, attribute and instance deletes, an instance's <code>PATCH</code>).
-<code>aggrMethods</code> are computed by the broker from the instances. History imported with
+<code>aggrMethods</code> are computed by the broker from the instances. Its times are rendered as the core API's
+are: to the microsecond (the nanosecond with <code>--high-precision</code>), the fraction's trailing zeros left out. History imported with
 <code>coraine-import</code> (<a href="#docs/migration">Migration</a>) comes in through
 <code>TroeDriver.historyImport</code>, with the times it had in the source.</p>
 <table class="g-opts">
@@ -306,7 +323,8 @@ coraine --database corDB --dbValueIndexes '[{"attribute": "https://example.org/o
 <ul>
   <li><b>What it is.</b> In the store of every tenant a declaration covers, a skip list of the attribute's values -
   every instance's, an array's elements; booleans, numbers, strings - each with its entity
-  (<code>corDbValueIndex.h</code>).</li>
+  (<code>corDbValueIndex.h</code>). A quoted DateTime in a <code>q</code> is a string and a time: it takes the string
+  entries and the number entries.</li>
   <li><b>What it serves.</b> A term on the attribute with <code>==</code>, a range, a list, <code>&lt;</code>,
   <code>&lt;=</code>, <code>&gt;</code>, <code>&gt;=</code>: the candidates are the values the term can match, in the
   store's order, each then matched as before - the answer is the walk's. An AND takes its term with the fewest
@@ -359,7 +377,8 @@ make BUILD=release
 make BUILD=coverage
 make install                 <span class="c"># corDB.so, ramDB.so to /opt/seamware/plugins/db/currentState, troe/ramDB.so to .../troe/temporal</span>
 make COR_FEATURE_SUBSCRIPTIONS=0 COR_FEATURE_REGISTRATIONS=0   <span class="c"># as a broker built without them</span>
-make COR_WITH_GEOQ=0         <span class="c"># no geo-queries, no libgeos_c</span></pre>
+make COR_WITH_GEOQ=0         <span class="c"># no geo-queries, no libgeos_c</span>
+make COR_WITH_TROE_CORDB=0   <span class="c"># no history: no troeRegister, so no --troe corDB (the broker's COR_FEATURE_TROE_CORDB=OFF)</span></pre>
 <p>Every <code>make</code> runs coraine's <code>tools/dbAbiStamp.sh</code> and compiles the stamp into each plugin as
 <code>dbPluginAbi</code> - the broker refuses a plugin built against other headers, and the plugin a broker
 (<a href="#docs/plugin-architecture/db-stamp">The interface stamp</a>). A plugin is built with its broker's feature

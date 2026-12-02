@@ -201,8 +201,8 @@ allocator (<code>NULL</code>) and live in the tree heap, <code>corTreeHeap.c</co
   or value was changed after it was built is freed as what it was allocated as. A freed block goes on its size's free
   list and is the next one of that size handed out; pages are not given back to the system.</li>
   <li><b>Addresses, not RAM.</b> At the first allocation the heap reserves 64 GiB of addresses (half of that, and so
-  on, down to 256 MiB, where less can be had), <code>MAP_NORESERVE</code>: what is resident is what is used. The
-  untouched part is kept out of a core dump.</li>
+  on, down to 256 MiB, where less can be had), <code>MAP_NORESERVE</code>: what is resident is what is used. Where the
+  system has <code>MADV_DONTDUMP</code> (Linux), the untouched part is kept out of a core dump.</li>
   <li><b>Threads: a cache per thread.</b> Each thread keeps its own free blocks of each size and takes and frees
   them with no lock. A size's mutex is taken only for a batch - 4 KiB worth of blocks, 32 at most (32 blocks of up to
   128 bytes, 4 of 1024) - from its free list or, else, a range of its page, and to give a batch back when a thread

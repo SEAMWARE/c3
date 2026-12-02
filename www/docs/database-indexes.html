@@ -92,13 +92,23 @@ Temporal API reads it. The broker creates the tables and the indexes its queries
   <li><b>For SQL sent to PostgreSQL directly</b> - a dashboard, a report: <code>--troeSqlIndexes
   attrObserved,geo,time</code>, on <code>(attr_name, observed_at)</code>, the GeoProperty values (GiST) and
   <code>modified_at</code>. The broker's own queries do not use them.</li>
-  <li><b>For a <code>q</code> on an attribute</b>: <code>--troeValueIndexes &lt;its IRI&gt;</code>, two partial indexes
-  of its values (<code>v_number</code>, <code>v_text</code>), in every tenant. A temporal query with a
-  <code>q</code> term on it then takes its entities from the index.</li>
+  <li><b>For a <code>q</code> on an attribute</b>: <code>--troeValueIndexes &lt;its IRI&gt;</code> (or <code>POST
+  /admin/troeIndexes</code>), three partial indexes in every tenant: its values (<code>v_number</code>,
+  <code>v_text</code>) and its rows whose value is an array (<code>entity_id</code>; coraine after 0.8.0). A temporal
+  query with a <code>q</code> term on it then takes its entities from the index.</li>
 </ul>
+<p>An array value matches <code>==</code> by an element (TS 104-175 § 7.2.3.4: <code>q=speed==5</code> takes
+<code>[60, 5]</code>, and so do <code>speed==4..6</code> and <code>speed==3,5</code>), and an array is in neither
+<code>v_number</code> nor <code>v_text</code>. An <code>==</code> therefore takes as candidates the entities the
+column's index finds together with the entities that have an array value of the attribute, and <code>q</code> checks
+each one. An ordering (<code>&lt;</code>, <code>&gt;</code> ...) never matches an array, so the column's index alone
+serves it. The array index holds the array rows only: with 1&nbsp;000 arrays among 1&nbsp;001&nbsp;000 rows of one
+attribute it takes 56 KB, against 21.5 MB for the <code>v_number</code> one (PostgreSQL 16, 2026-12-02).</p>
 <p>An index made by hand in <code>psql</code> is found too: the broker reads <code>pg_indexes</code>, and uses
 <code>CREATE INDEX ... ON troe_attrs (v_number) WHERE attr_name = '&lt;attribute IRI&gt;'</code> (or
-<code>v_text</code>) for a <code>q</code> on that attribute within a minute. It lists it in
+<code>v_text</code>) for a <code>q</code> on that attribute within a minute. An <code>==</code> also needs the
+attribute's array rows indexed - <code>CREATE INDEX ... ON troe_attrs (entity_id) WHERE attr_name = '&lt;IRI&gt;' AND
+jsonb_typeof(v_compound) = 'array'</code>; without it, the term is checked on every entity. It lists them in
 <code>GET /admin/troeIndexes</code>, as made by <code>"database"</code>.</p>
 <p>Whether a query uses one: <code>EXPLAIN (ANALYZE, BUFFERS) SELECT ...</code> in <code>psql</code> -
 <code>Index Scan</code> or <code>Bitmap Index Scan</code> against <code>Seq Scan</code>, and the rows
@@ -106,4 +116,33 @@ each step read. An index added by hand lasts, and is not in a tenant's database 
 declared one is). On the hypertable <code>CREATE INDEX CONCURRENTLY</code> is not supported; TimescaleDB's
 <code>CREATE INDEX ... WITH (timescaledb.transaction_per_chunk)</code> builds it a chunk at a time,
 without holding the whole table.</p>
+
+<h2 id="mongodb-history">MongoDB - the temporal history</h2>
+<p class="muted">coraine after 0.8.0.</p>
+<p>With <code>--troe mongoc</code> the history is in MongoDB - a database per tenant (<code>corh</code>,
+<code>corh-&lt;tenant&gt;</code>). The broker creates what its queries are built on:</p>
+<table class="gtable">
+  <tr><th>Collection</th><th>Indexes</th></tr>
+  <tr><td><code>attrs</code><br><span class="muted">a time-series collection, one document per attribute instance - time
+  field <code>t</code>, meta field <code>{e, a}</code></span></td><td><code>e_a_t</code> on <code>meta.e</code>,
+  <code>meta.a</code>, <code>t</code></td></tr>
+  <tr><td><code>entities</code><br><span class="muted">one document per entity event</span></td><td><code>e_at</code></td></tr>
+</table>
+<p>A value is kept by its kind: a number in <code>vn</code>, a string in <code>vs</code>, anything else in <code>v</code>,
+and an array is also marked <code>va: true</code>. MongoDB refuses to index a time-series field that holds an array, and
+once such an index exists it refuses every array written to that field - so <code>vn</code> and <code>vs</code> never hold
+one, and those are the fields an index of values goes on. An index made by hand on a field that may hold an array
+(<code>v</code>, a sub-attribute's) is reported in the log when a tenant's history is opened.</p>
+<p><b>For a <code>q</code> on an attribute</b>: <code>--troeValueIndexes &lt;its IRI&gt;</code>, or <code>POST
+/admin/troeIndexes</code> - the same requests and answers as for TimescaleDB (per tenant <code>built</code>,
+<code>bytes</code>, <code>accesses</code>). Each declaration is three partial indexes of <code>attrs</code>, partial on
+the attribute (<code>meta.a</code>): on <code>{meta.a, vn}</code>, <code>{meta.a, vs}</code> and <code>{meta.a, va}</code>
+(an array matches <code>==</code>, a range and a list by an element). <b>No entity type</b>: a history document holds
+none, so a declaration with <code>"type"</code> is refused - <code>409</code> from <code>POST /admin/troeIndexes</code>,
+and the start stops for the option. <code>GET /admin/config</code> says which history store a broker runs.</p>
+<p>Measured 2026-12-02 (MongoDB 8.2.12, 20&nbsp;000 instances of one attribute, one an array): <code>vn == 5</code> reads
+10 buckets with the index, 10&nbsp;000 without; a range 30; the array instances 1. The indexes take 248 KiB (numbers)
+and 20 KiB (arrays).</p>
+<p>Whether a query uses one: <code>explain("executionStats")</code> in <code>mongosh</code> on <code>attrs</code>, as for
+the current state above.</p>
 </article>

@@ -55,6 +55,7 @@ not install them.</p>
   <tr><td><code>corHttp</code> + <code>corDB</code> + history in-process (<code>--troe corDB</code>)</td><td>1.65&nbsp;MiB</td><td>3.17&nbsp;MiB (2)</td><td><b>4.82&nbsp;MiB</b></td></tr>
   <tr><td><code>corHttp</code> + <code>corDB</code> + history in PostgreSQL</td><td>1.73&nbsp;MiB</td><td>5.47&nbsp;MiB (12)</td><td>7.20&nbsp;MiB</td></tr>
   <tr><td>libmicrohttpd + <code>mongoc</code> + history in PostgreSQL</td><td>1.70&nbsp;MiB</td><td>19.86&nbsp;MiB (23)</td><td>21.56&nbsp;MiB</td></tr>
+  <tr><td>every feature in but geo-queries, <code>corHttp</code> + <code>corDB</code> <span class="muted">(2026-11-12)</span></td><td>1.76&nbsp;MiB</td><td>none</td><td><b>1.76&nbsp;MiB</b></td></tr>
   <tr><td>the smallest broker, <code>corHttp</code> + <code>corDB</code></td><td>1.35&nbsp;MiB</td><td>none</td><td><b>1.35&nbsp;MiB</b></td></tr>
   <tr><td>the smallest broker, libmicrohttpd + <code>corDB</code></td><td>1.36&nbsp;MiB</td><td>7.72&nbsp;MiB (9)</td><td>9.08&nbsp;MiB</td></tr>
   </tbody>
@@ -79,8 +80,10 @@ database plugin and <code>none.so</code>.</p>
 <div class="g-callout">
   <b>ICU is off in every row.</b> Linking ICU for the root collation of <code>orderBy</code> on strings costs
   three libraries and 39.2&nbsp;MiB - <code>libicudata</code> alone is 31.6&nbsp;MiB.
-  <code>COR_FEATURE_ICU_COLLATION=ON</code> brings it back; without it, ASCII sorts exactly as root collation
-  does and the rest is approximated.
+  <code>COR_FEATURE_ICU_COLLATION=ON</code> brings it back. Without it strings are ordered by corBase's own
+  <code>corCollate</code> - the root order for the Latin letters, and the <code>sv</code>, <code>de-u-co-phonebk</code> and
+  <code>-u-kn</code> collations, the same order as ICU's; a comparison costs 10.1&nbsp;ns, ICU's 10.7&nbsp;ns (2026-11-23,
+  short names).
 </div>
 
 <h2 id="ram">RAM</h2>
@@ -99,9 +102,10 @@ broker on the same machine costs.</p>
 </div>
 <p class="muted">2026-09-16, release builds; the entities loaded in batches of 200-500.</p>
 <p><b>With <code>corDB</code> an entity is RAM</b> - the number to size a machine with. With <code>mongoc</code>
-the broker stays nearly flat, and MongoDB holds the entities. The built-in server starts ~4&nbsp;MiB heavier:
-it allocates its connection pool at start-up, so no request calls <code>malloc</code> for the server's own
-machinery.</p>
+the broker stays nearly flat, and MongoDB holds the entities. The built-in server reserves its connection pool at
+start-up, so no request calls <code>malloc</code> for the server's own machinery; a slot of it becomes resident on its
+first use, not at start - idle RSS after one request is <b>8.0&nbsp;MiB</b> (<code>corHttp</code> + <code>corDB</code>,
+every feature but geo-queries, 2026-11-12), and the memory follows the most connections ever open at once.</p>
 
 <h3 id="stored-trees">The stored trees</h3>
 <p>What <code>corDB</code> keeps of an entity is a tree of nodes, allocated in the tree heap: a node, its name
@@ -183,8 +187,10 @@ JSON). corDB's type index (the default since) adds 51 bytes an entity: 2.09&nbsp
   <tr><td><code>corHttp</code> + <code>mongoc</code></td><td>31&nbsp;ms</td></tr>
   </tbody>
 </table>
-<p class="muted">2026-09-16, release builds. The built-in server's 3&nbsp;ms is its connection pool;
-<code>mongoc</code>'s 17&nbsp;ms is the handshake with MongoDB.</p>
+<p class="muted">2026-09-16, release builds; <code>mongoc</code>'s 17&nbsp;ms is the handshake with MongoDB. With every
+feature but geo-queries, the built-in server's pool set up on first use and its listening loop last, <code>corHttp</code> +
+<code>corDB</code> is ready in <b>3.4-4.5&nbsp;ms</b>, libmicrohttpd + <code>corDB</code> in 4.7&nbsp;ms (median of 15,
+ABBA, 2026-11-12).</p>
 <div class="g-scroll">
 <table class="gtable">
   <thead><tr><th><code>--database</code> / <code>--troe</code></th><th>Also required</th></tr></thead>
@@ -204,28 +210,60 @@ JSON). corDB's type index (the default since) adds 51 bytes an entity: 2.09&nbsp
 <table class="gtable">
   <thead><tr><th><code>GET /entities?type=Vehicle&amp;limit=N</code></th><th>requests/s</th><th>entities/s</th></tr></thead>
   <tbody>
-  <tr><td>1 entity</td><td><b>82&nbsp;672</b></td><td>82&nbsp;672</td></tr>
-  <tr><td>20 entities</td><td>12&nbsp;577</td><td><b>251&nbsp;540</b></td></tr>
-  <tr><td>100 entities</td><td>2&nbsp;750</td><td><b>275&nbsp;000</b></td></tr>
+  <tr><td>1 entity</td><td><b>84&nbsp;634</b></td><td>84&nbsp;634</td></tr>
+  <tr><td>20 entities</td><td>13&nbsp;976</td><td><b>279&nbsp;520</b></td></tr>
+  <tr><td>100 entities</td><td>3&nbsp;126</td><td><b>312&nbsp;600</b></td></tr>
   </tbody>
 </table>
-<p class="muted">libmicrohttpd + <code>corDB</code> on disk (<code>--dbDir</code>), PGO release, coraine 0.5.0,
-2026-10-10.</p>
+<p class="muted">libmicrohttpd + <code>corDB</code> on disk (<code>--dbDir</code>), PGO release, coraine <code>main</code>
+<code>ae9645b4</code>, 2026-11-19. The queries gained 15-18&nbsp;% on 0.5.0 when a response stopped converting the
+system attributes it then dropped, and a float's size became a bound instead of a second print (corNgsild#128,
+corJson#17).</p>
 
 <h3 id="per-build">The four builds, a page of 20</h3>
 <table class="gtable">
-  <thead><tr><th>Build</th><th>requests/s</th><th>entities/s</th><th>measured</th></tr></thead>
+  <thead><tr><th>Build</th><th>requests/s</th><th>entities/s</th></tr></thead>
   <tbody>
-  <tr><td>libmicrohttpd + <code>corDB</code></td><td><b>12&nbsp;577</b></td><td><b>251&nbsp;540</b></td><td>2026-10-10, PGO, <code>--dbDir</code></td></tr>
-  <tr><td><code>corHttp</code> + <code>corDB</code></td><td>9&nbsp;508</td><td>190&nbsp;160</td><td>2026-09-16, no PGO</td></tr>
-  <tr><td>libmicrohttpd + <code>mongoc</code></td><td>7&nbsp;342</td><td>146&nbsp;840</td><td>2026-10-05, PGO (libraries only), MongoDB 8.2 on seven other cores</td></tr>
-  <tr><td><code>corHttp</code> + <code>mongoc</code></td><td>4&nbsp;634</td><td>92&nbsp;680</td><td>2026-09-16, no PGO, MongoDB 4.4 through a port mapping - a floor</td></tr>
+  <tr><td><code>corHttp</code> + <code>corDB</code></td><td><b>14&nbsp;074</b></td><td><b>281&nbsp;480</b></td></tr>
+  <tr><td>libmicrohttpd + <code>corDB</code></td><td>13&nbsp;976</td><td>279&nbsp;520</td></tr>
+  <tr><td>libmicrohttpd + <code>mongoc</code></td><td>7&nbsp;248</td><td>144&nbsp;960</td></tr>
+  <tr><td><code>corHttp</code> + <code>mongoc</code></td><td>6&nbsp;914</td><td>138&nbsp;280</td></tr>
   </tbody>
 </table>
+<p class="muted">2026-11-19, coraine <code>main</code> <code>ae9645b4</code>, PGO (each server its own profile-guided
+build), the median of three runs; the conditions under <a href="#docs/performance" data-scroll="per-operation">Per
+operation</a>.</p>
 
 <h3 id="per-operation">Per operation</h3>
-<p>One core, libmicrohttpd + <code>corDB</code>, the PGO build in RAM and with <code>--dbDir</code> (the durable
-configuration). Requests/s, the median of three runs:</p>
+<p>One core, the four builds, every <code>perfRun.sh</code> scenario. Requests/s, the median of three runs:</p>
+<div class="g-scroll">
+<table class="gtable">
+  <thead><tr><th>Operation</th><th>libmicrohttpd + <code>corDB</code></th><th><code>corHttp</code> + <code>corDB</code></th><th>libmicrohttpd + <code>mongoc</code></th><th><code>corHttp</code> + <code>mongoc</code></th></tr></thead>
+  <tbody>
+  <tr><td>query, 1 entity</td><td>84&nbsp;634</td><td>81&nbsp;885</td><td>20&nbsp;504</td><td>17&nbsp;678</td></tr>
+  <tr><td>query, 20 entities</td><td>13&nbsp;976</td><td>14&nbsp;074</td><td>7&nbsp;248</td><td>6&nbsp;914</td></tr>
+  <tr><td>query, 100 entities</td><td>3&nbsp;126</td><td>3&nbsp;134</td><td>1&nbsp;581</td><td>1&nbsp;568</td></tr>
+  <tr><td>query, 20 entities, 200 connections</td><td>13&nbsp;966</td><td>14&nbsp;055</td><td>7&nbsp;457</td><td>6&nbsp;401</td></tr>
+  <tr><td>retrieve</td><td>97&nbsp;566</td><td>92&nbsp;473</td><td>23&nbsp;312</td><td>19&nbsp;660</td></tr>
+  <tr><td><code>PATCH</code> an attribute, 1 connection</td><td>48&nbsp;861</td><td>47&nbsp;997</td><td>4&nbsp;932</td><td>4&nbsp;897</td></tr>
+  <tr><td><code>PATCH</code> an attribute</td><td>101&nbsp;528</td><td>94&nbsp;385</td><td>14&nbsp;278</td><td>12&nbsp;358</td></tr>
+  <tr><td>create</td><td>59&nbsp;954</td><td>58&nbsp;089</td><td>23&nbsp;495</td><td>18&nbsp;924</td></tr>
+  <tr><td>create, 1 connection</td><td>34&nbsp;027</td><td>37&nbsp;029</td><td>9&nbsp;049</td><td>9&nbsp;321</td></tr>
+  <tr><td>merge</td><td>76&nbsp;114</td><td>72&nbsp;279</td><td>16&nbsp;507</td><td>14&nbsp;736</td></tr>
+  <tr><td>delete</td><td>129&nbsp;873</td><td>110&nbsp;834</td><td>19&nbsp;984</td><td>16&nbsp;798</td></tr>
+  <tr><td>batch update (20)</td><td>10&nbsp;144</td><td>11&nbsp;342</td><td>2&nbsp;239</td><td>2&nbsp;291</td></tr>
+  <tr><td>batch create (20)</td><td>6&nbsp;117</td><td>6&nbsp;983</td><td>6&nbsp;725</td><td>6&nbsp;432</td></tr>
+  <tr><td>batch delete (20)</td><td>23&nbsp;592</td><td>30&nbsp;548</td><td>8&nbsp;115</td><td>7&nbsp;791</td></tr>
+  <tr><td><code>PATCH</code>, 1 subscriber notified</td><td>22&nbsp;236</td><td>41&nbsp;552</td><td>8&nbsp;386</td><td>8&nbsp;113</td></tr>
+  <tr><td><code>PATCH</code>, ~210 subscriptions</td><td>21&nbsp;215</td><td>37&nbsp;834</td><td>7&nbsp;938</td><td>7&nbsp;743</td></tr>
+  </tbody>
+</table>
+</div>
+<p class="muted">2026-11-19, coraine <code>main</code> <code>ae9645b4</code>, every library at its <code>main</code>, <code>make pgo</code>
+once per HTTP server; broker on CPU 0, idle states deep, 50 connections unless named. <code>corDB</code> on disk
+(<code>--dbDir</code>); <code>mongoc</code> against MongoDB 8.2 in a container on the host network, on seven other
+physical cores, the load generator on the eight left. <code>corHttp</code> with <code>--httpLoops 1</code>.</p>
+<p>What <code>--dbDir</code> costs against the same broker in RAM, per operation (coraine 0.5.0, PGO, libmicrohttpd + <code>corDB</code>):</p>
 <div class="g-scroll">
 <table class="gtable">
   <thead><tr><th>Operation</th><th>in RAM</th><th><code>--dbDir</code></th><th></th><th>p99, <code>--dbDir</code></th></tr></thead>
@@ -252,16 +290,16 @@ on CPU 0, wrk on CPUs 1-15, 50 connections unless named, idle states deep; <code
 (ext4 on LUKS), <code>--dbSync interval</code>. The profile adds +1.0&nbsp;% (delete) to +9.4&nbsp;% against the same
 source without it.</p>
 <ul>
-  <li><b>Batching is worth two to four times per entity</b>: batch update 200&nbsp;440 entities/s against
-  104&nbsp;400 one at a time (1.9×), batch create 117&nbsp;460 against 54&nbsp;707 (2.1×), batch delete
-  476&nbsp;280 against 126&nbsp;714 (3.8×) - one request, one parse, one lock for twenty.</li>
+  <li><b>Batching is worth two to four times per entity</b>: batch update 202&nbsp;880 entities/s against
+  101&nbsp;528 one at a time (2.0×), batch create 122&nbsp;340 against 59&nbsp;954 (2.0×), batch delete
+  471&nbsp;840 against 129&nbsp;873 (3.6×) - one request, one parse, one lock for twenty (libmicrohttpd + <code>corDB</code>
+  on disk, 2026-11-19).</li>
   <li><b>A request that cannot wait runs inline</b>, on the I/O thread that read it - with <code>corDB</code>,
   every <code>/entities</code> request whose <code>@context</code>s are cached and that no registration can make
   distributed. Handing it to a worker instead (<code>--noInline</code>) halves a retrieve on one core: 43&nbsp;568
   against 83&nbsp;785 (2026-10-01). With <code>mongoc</code> every request goes to a worker.</li>
-  <li><b>The built-in server</b> on the same core, PGO, in RAM: query 1 entity 80&nbsp;457, retrieve 88&nbsp;391,
-  <code>PATCH</code> 105&nbsp;918, create 68&nbsp;981, and a notifying <code>PATCH</code> 43&nbsp;168 - almost twice
-  libmicrohttpd's 22&nbsp;670.</li>
+  <li><b>The built-in server sends notifications at about twice libmicrohttpd's rate</b>: a notifying
+  <code>PATCH</code> 41&nbsp;552 against 22&nbsp;236 (2026-11-19, the four-build table).</li>
 </ul>
 
 <h3 id="many-clients">More clients on one core</h3>
@@ -277,6 +315,11 @@ source without it.</p>
 <p class="muted">2026-09-16, the same query on one core, release builds without PGO.</p>
 <p>A hundred times the clients, 9&nbsp;% less throughput: the extra clients wait, and do not slow the broker
 down for the ones already there. The built-in server holds the p99 two to three times lower up to 200 clients.</p>
+<p>libmicrohttpd again, 2026-11-18, with the patch this stack builds it with (its epoll loop waited out its full
+timeout after a full batch of events - corLibs#39, sent upstream), <code>corDB</code> on disk, 100 small entities,
+<code>limit=20</code>: 18&nbsp;097 requests/s at 10 clients (p99 0.46&nbsp;ms), 18&nbsp;029 at 50 (2.7&nbsp;ms), 17&nbsp;801 at
+200 (11.6&nbsp;ms), 17&nbsp;578 at 1000 - 3&nbsp;% down from 10 to 1000 clients, the patched and released library the same.
+Other data than the table above: compare the shape, not the rates.</p>
 
 <h2 id="cores">Eight cores, and what the database costs</h2>
 <p>A deployment is the broker <b>and</b> the databases it needs. Here they share eight physical cores - the
@@ -457,6 +500,15 @@ connection, about 6&nbsp;µs a create); reads -0.4&nbsp;%.</p>
 <p class="muted">2026-10-21, PGO build, mongod 8.2 and PostgreSQL 16 + TimescaleDB on the eight shared cores,
 <code>synchronous_commit</code> on, 5&nbsp;s after a 2&nbsp;s warm-up, ABBA.</p>
 
+<h3 id="history-mongodb">The history in MongoDB</h3>
+<p class="muted">coraine after 0.8.0.</p>
+<p><code>--troe mongoc</code> keeps the attribute instances in a time-series collection. Against a plain collection of
+the same documents with its indexes (MongoDB 8.2.12, one million instances, the two document models compared,
+2026-11-30): 19&nbsp;MiB of disk against 133-161&nbsp;MiB (7× less), written 8× slower (11-12&nbsp;k instances/s against
+91&nbsp;k/s); reading a whole history the same (1.5&nbsp;ms), <code>lastN</code> 2× slower (3.3 against 1.6&nbsp;ms), a
+window of a type 4× slower (47 against 12&nbsp;ms), with <code>q</code> faster (6.3 against 9.5&nbsp;ms). The writer
+threads (<code>--troeWriters</code>) put the history of many requests in one <code>insertMany</code>.</p>
+
 <h3 id="on-disk">What the data takes on disk</h3>
 <div class="g-scroll">
 <table class="gtable">
@@ -477,6 +529,32 @@ the history every entity's <code>speed</code> updated ten times. The fixture fav
 carries the same description and names. A corDB record decodes on its own, so it carries its attributes'
 expanded IRIs - most of its 744 bytes. TimescaleDB's own compression is off, as coraine creates the tables;
 <code>--dbCompress</code> never compresses the open history segment (under 64&nbsp;MiB).</p>
+
+<h2 id="service-execution">Service Execution</h2>
+<p>Services (synchronous: <code>POST /entities/{id}/services/{name}</code> → 200) and actions (asynchronous → 202, then
+executing, progress, completed), the executor a loopback bridge - no executor time. Every broker on one physical core
+of its own, TRoE on, <code>corDB</code> on disk; per core = the calls / the CPU-seconds the brokers used:</p>
+<div class="g-scroll">
+<table class="gtable">
+  <thead><tr><th></th><th>one broker, <code>corDB</code></th><th>two brokers, cor://</th><th>two brokers, HTTP, 8 workers</th><th>one broker, MongoDB + TimescaleDB</th></tr></thead>
+  <tbody>
+  <tr><td>service, 16 clients</td><td><b>59&nbsp;900</b>/s per core, p99 1.4&nbsp;ms</td><td>18&nbsp;750/s - 15&nbsp;600 per core</td><td>27&nbsp;000/s - 14&nbsp;300 per core</td><td>5&nbsp;900/s</td></tr>
+  <tr><td>action, 16 clients</td><td><b>43&nbsp;000</b>/s per core, p99 2.0&nbsp;ms</td><td>12&nbsp;100/s - 7&nbsp;450 per core</td><td>13&nbsp;000/s - 7&nbsp;780 per core</td><td>2&nbsp;360/s</td></tr>
+  </tbody>
+</table>
+</div>
+<p class="muted">2026-11-18, release without PGO, libmicrohttpd, MongoDB 4.4 and PostgreSQL 18 + TimescaleDB on the same
+machine; medians of three 10-second runs from empty stores (<code>test/perf/sePerf.sh</code>, <code>sePerf2.sh</code>).</p>
+<ul>
+  <li><b>cor:// keeps up</b>: an action is completed on the first broker as fast as it accepts it. Over HTTP the
+  executor's reports fall behind - up to 22&nbsp;s after the last action was accepted, with one worker - and the first
+  broker needs workers (<code>--connectionPoolSize 8</code>): then HTTP passes cor:// for services and equals it for
+  actions.</li>
+  <li><b>On MongoDB the database is the bottleneck</b>: four cores in mongod and the TimescaleDB server for 4&nbsp;600
+  services a second between two brokers.</li>
+  <li><b>Ended executions are kept</b> an hour, at most 1&nbsp;000 per tenant (<code>--executionRetention</code>,
+  <code>--executionMaxEnded</code>), so the store stays small and p99 stays at 1.4&nbsp;ms.</li>
+</ul>
 
 <h2 id="container">In a container</h2>
 <p>The same build on the same core loses nothing with <code>--net=host</code>; a port mapping adds a hop per
