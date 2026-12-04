@@ -55,7 +55,7 @@ and its options are also documented with the plugin. An option of a plugin that 
   <tr><td><a href="#docs/options" data-scroll="mongoc">mongoc</a> - <code>--database mongoc</code> (the default)</td><td>9</td></tr>
   <tr><td><a href="#docs/options" data-scroll="cordb">corDB</a> - <code>--database corDB</code> (ramDB: two of them)</td><td>8</td></tr>
   <tr><td><a href="#docs/options" data-scroll="timescale">timescale</a> - <code>--troe timescale</code></td><td>12</td></tr>
-  <tr><td><a href="#docs/options" data-scroll="mongoc-troe">mongoc-troe</a> - <code>--troe mongoc</code> (coraine after 0.8.0)</td><td>11</td></tr>
+  <tr><td><a href="#docs/options" data-scroll="mongoc-troe">mongoc-troe</a> - <code>--troe mongoc</code> (coraine 0.9.0)</td><td>11</td></tr>
   <tr><td><a href="#docs/options" data-scroll="oidc">oidc</a> - <code>--auth oidc</code></td><td>13</td></tr>
   <tr><td><a href="#docs/options" data-scroll="fdsc">fdsc</a> - <code>--auth fdsc</code></td><td>13</td></tr>
   <tr><td colspan="2"><b>The programs beside the broker</b></td></tr>
@@ -139,7 +139,7 @@ checked.</p>
 <p>It is read from the command line only: <code>CORAINE_VERSION</code> is listed by <code>-U</code>, and setting it
 does nothing - the broker starts.</p>
 <pre>coraine -V
-<span class="c"># coraine 0.8.0</span>
+<span class="c"># coraine 0.9.0</span>
 <span class="c"># features: SUBSCRIPTIONS=1 REGISTRATIONS=1 GEOQ=1 ... ICU_COLLATION=0 ...</span>
 <span class="c"># httpServer: mhd</span>
 <span class="c"># httpServers: mhd</span>
@@ -1307,7 +1307,7 @@ coraine --database corDB --dbDir /var/lib/coraine</pre>
 <table class="g-opts">
   <tr><th>Short · variable · type</th><td><code>-troe</code> · <code>CORAINE_TROE</code> · String</td></tr>
   <tr><th>Default</th><td><code>none</code></td></tr>
-  <tr><th>Values</th><td><code>none</code>, <code>timescale</code>, <code>mongoc</code> (coraine after 0.8.0), <code>corDB</code>, <code>ramDB</code>, or a path to a <code>.so</code></td></tr>
+  <tr><th>Values</th><td><code>none</code>, <code>timescale</code>, <code>mongoc</code> (coraine 0.9.0), <code>corDB</code>, <code>ramDB</code>, or a path to a <code>.so</code></td></tr>
   <tr><th>Plugin</th><td>core</td></tr>
 </table>
 <p>The temporal history (TRoE - Temporal Representation of Entities): what the Temporal API
@@ -1318,7 +1318,7 @@ dir&gt;/troe/temporal/&lt;name&gt;.so</code>; <code>corDB</code> is the exceptio
   <li><code>timescale</code> - PostgreSQL, with TimescaleDB when the extension is there, a database per tenant (<a
 href="#docs/options" data-scroll="timescale">Plugin: timescale</a>). Works with any <code>--database</code>.</li>
   <li><code>mongoc</code> - MongoDB, the attribute instances in a time-series collection, a database per tenant (<a
-href="#docs/options" data-scroll="mongoc-troe">Plugin: mongoc-troe</a>; coraine after 0.8.0). Works with any
+href="#docs/options" data-scroll="mongoc-troe">Plugin: mongoc-troe</a>; coraine 0.9.0). Works with any
 <code>--database</code>; with <code>--database mongoc</code> it can be the same server, in databases of its own
 (<code>--troeName</code>).</li>
   <li><p><code>corDB</code> - the history inside the corDB store: the same lock, the same log, on disk with
@@ -1917,7 +1917,7 @@ href="#docs/database-indexes/postgresql-timescaledb-the-temporal-history">The in
 <p>The attributes whose <code>q</code> value terms an index of the history serves, for temporal queries. Each
 declaration is three partial indexes of <code>troe_attrs</code> (<code>cor_n_&lt;id&gt;</code> on <code>v_number</code>,
 <code>cor_t_&lt;id&gt;</code> on <code>v_text</code>, and <code>cor_a_&lt;id&gt;</code> on <code>entity_id</code> for the
-rows whose value is an array, since an array matches <code>==</code> by an element - the third one coraine after 0.8.0;
+rows whose value is an array, since an array matches <code>==</code> by an element - the third one coraine 0.9.0;
 each <code>WHERE attr_name</code> is the attribute, and the type when one is declared), in the database of every tenant
 it covers, applied when a tenant's history is opened; an index <code>cor_n_*</code> / <code>cor_t_*</code> /
 <code>cor_a_*</code> that no declaration names is dropped then. Each costs the writes of its
@@ -1943,7 +1943,7 @@ The default is a safety bound, not a page size.</p>
 
 <!-- ======================================================================= -->
 <h2 id="mongoc-troe">Plugin: mongoc-troe</h2>
-<p>Loaded by <code>--troe mongoc</code>. coraine after 0.8.0.</p>
+<p>Loaded by <code>--troe mongoc</code>. coraine 0.9.0.</p>
 <p>The temporal history in MongoDB, through the MongoDB C driver (libmongoc v2) - <code>troe/temporal/mongoc.so</code>,
 not the current-state plugin of the same name. A database per tenant: <code>&lt;--troeName&gt;</code> for the default
 tenant, <code>&lt;--troeName&gt;-&lt;tenant&gt;</code> for each other one (every run of characters outside
@@ -2876,7 +2876,7 @@ and the broker refuses to start one of them on the built-in server (<a href="#do
 data-scroll="httpServer">--httpServer</a>). <code>--pgo</code> and <code>--tune</code> take <code>mhd</code> or <code>builtin</code>, not
 <code>both</code>: their training runs one server, so the other would be compiled as code never run
 (<code>coraine-build: --http-server both: not with --pgo yet (its training runs one server - the other would be
-compiled as code never run)</code>; coraine after 0.8.0 - 0.8.0 takes <code>mhd</code> only). Another value: <code>coraine-build: --http-server:
+compiled as code never run)</code>; coraine 0.9.0 - 0.8.0 takes <code>mhd</code> only). Another value: <code>coraine-build: --http-server:
 '&lt;s&gt;' - mhd, builtin or both</code>; <code>both</code> from a source without it: <code>coraine-build:
 --http-server both: this source has no such build (coraine-build --list-http-servers)</code> (<a
 href="#docs/building/http-server">Choosing the HTTP server</a>).</p>

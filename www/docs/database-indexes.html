@@ -94,7 +94,7 @@ Temporal API reads it. The broker creates the tables and the indexes its queries
   <code>modified_at</code>. The broker's own queries do not use them.</li>
   <li><b>For a <code>q</code> on an attribute</b>: <code>--troeValueIndexes &lt;its IRI&gt;</code> (or <code>POST
   /admin/troeIndexes</code>), three partial indexes in every tenant: its values (<code>v_number</code>,
-  <code>v_text</code>) and its rows whose value is an array (<code>entity_id</code>; coraine after 0.8.0). A temporal
+  <code>v_text</code>) and its rows whose value is an array (<code>entity_id</code>; coraine 0.9.0). A temporal
   query with a <code>q</code> term on it then takes its entities from the index.</li>
 </ul>
 <p>An array value matches <code>==</code> by an element (TS 104-175 § 7.2.3.4: <code>q=speed==5</code> takes
@@ -118,7 +118,7 @@ declared one is). On the hypertable <code>CREATE INDEX CONCURRENTLY</code> is no
 without holding the whole table.</p>
 
 <h2 id="mongodb-history">MongoDB - the temporal history</h2>
-<p class="muted">coraine after 0.8.0.</p>
+<p class="muted">coraine 0.9.0.</p>
 <p>With <code>--troe mongoc</code> the history is in MongoDB - a database per tenant (<code>corh</code>,
 <code>corh-&lt;tenant&gt;</code>). The broker creates what its queries are built on:</p>
 <table class="gtable">

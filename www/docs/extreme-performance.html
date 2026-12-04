@@ -84,7 +84,7 @@ off a running deployment.</p>
 coraine --dbValueIndexes '[{"attribute": "https://example.org/ontology/speed",
                            "type": "https://example.org/ontology/Vehicle"}]'   <span class="c"># narrowed to a type, or a tenant</span>
 coraine --troe timescale --troeValueIndexes https://example.org/ontology/speed ...  <span class="c"># the history</span>
-coraine --troe mongoc --troeValueIndexes https://example.org/ontology/speed ...     <span class="c"># the history in MongoDB (coraine after 0.8.0) - no type</span></pre>
+coraine --troe mongoc --troeValueIndexes https://example.org/ontology/speed ...     <span class="c"># the history in MongoDB (coraine 0.9.0) - no type</span></pre>
 <p><b>The names are expanded</b> - the IRIs your clients' @context gives them. The option has no @context to
 expand a short name with, so <code>speed</code> alone is an error, and the broker does not start (it names the core
 @context's IRI, <code>https://uri.etsi.org/ngsi-ld/default-context/speed</code>, the one to use when the clients

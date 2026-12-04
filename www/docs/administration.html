@@ -35,7 +35,7 @@ installation's directories:</p>
   <tr><th>Option</th><th>Default - what it does</th></tr>
   <tr><td>--port / -p<span class="env">CORAINE_PORT</span></td><td>1026 - the TCP port of the API</td></tr>
   <tr><td>--database / -db<span class="env">CORAINE_DATABASE</span></td><td><code>mongoc</code> (<code>corDB</code> in a broker built without mongoc) - the current-state store: <code>mongoc</code>, <code>corDB</code>, <code>ramDB</code> (<a href="#docs/installation/databases">The databases</a>)</td></tr>
-  <tr><td>--troe / -troe<span class="env">CORAINE_TROE</span></td><td><code>none</code> - the temporal history: <code>none</code>, <code>corDB</code>, <code>ramDB</code>, <code>timescale</code>, <code>mongoc</code> (coraine after 0.8.0)</td></tr>
+  <tr><td>--troe / -troe<span class="env">CORAINE_TROE</span></td><td><code>none</code> - the temporal history: <code>none</code>, <code>corDB</code>, <code>ramDB</code>, <code>timescale</code>, <code>mongoc</code> (coraine 0.9.0)</td></tr>
   <tr><td>--troeSync<span class="env">CORAINE_TROESYNC</span></td><td>off - hand the history writes over before the response, so a temporal read sees them at once</td></tr>
   <tr><td>--apiPlugins / -api<span class="env">CORAINE_APIPLUGINS</span></td><td>none - API plugins, comma-separated: <code>admin</code></td></tr>
   <tr><td>--auth<span class="env">CORAINE_AUTH</span></td><td>none (every request let in) - the auth plugin: <code>fdsc</code> or <code>oidc</code>, each with options of its own. A plugin that cannot start stops the broker (<a href="#docs/authorization">Authorization</a>)</td></tr>
@@ -252,7 +252,7 @@ the trim's line (✂) and a merged line's count.</p>
   <tr><td><code>GET /admin/tenants</code></td><td>the tenants in use</td></tr>
   <tr><td><code>GET /admin/plugins</code></td><td>the plugins loaded</td></tr>
   <tr><td><code>GET /admin/metrics</code></td><td>Prometheus metrics</td></tr>
-  <tr><td><code>GET</code> / <code>POST /admin/indexes</code>, <code>DELETE /admin/indexes/{id}</code></td><td>the declared indexes of the store; <code>/admin/troeIndexes</code> the same for the history - TimescaleDB, and MongoDB (coraine after 0.8.0; no entity type: <code>"type"</code> is 409) (<a href="#docs/database-indexes">Database indexes</a>)</td></tr>
+  <tr><td><code>GET</code> / <code>POST /admin/indexes</code>, <code>DELETE /admin/indexes/{id}</code></td><td>the declared indexes of the store; <code>/admin/troeIndexes</code> the same for the history - TimescaleDB, and MongoDB (coraine 0.9.0; no entity type: <code>"type"</code> is 409) (<a href="#docs/database-indexes">Database indexes</a>)</td></tr>
   <tr><td><code>GET /admin/bridges/{bridge}/inventory</code></td><td>what a loaded bridge's source can carry, for a mapping tool: <code>?from=</code> where to start, <code>?depth=</code> how many levels (0-16, default 1). 404 no such bridge or <code>from</code>, 501 no inventory, 503 the source cannot answer</td></tr>
 </table></div>
 <p>What is compiled in is <code>GET /build</code>'s.</p>

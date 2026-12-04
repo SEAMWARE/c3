@@ -913,7 +913,7 @@ needs runs in a container beside the broker:
   in a container the volume `c3-broker-<name>` at `/data`. **Forget and delete data** deletes c³'s directory
   and volume only, never a directory chosen. ramDB is in memory only (greyed for a coraine whose `--version`
   has no plugins line: whether it has ramDB is not known).
-- **History DB** (`--troe`) none, corDB, timescale or mongoc (coraine after 0.8.0).
+- **History DB** (`--troe`) none, corDB, timescale or mongoc (coraine 0.9.0).
 - **Port** and **health port** (`--healthPort`; empty: none), **grace** - the seconds from SIGTERM to SIGKILL.
 - **Switches** - the WebSocket transport (`--transports ws`), the admin API (`--apiPlugins admin`),
   distributed operations (`--distributed`: queries and updates forwarded to the Context Sources registered -
