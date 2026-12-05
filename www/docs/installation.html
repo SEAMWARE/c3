@@ -8,7 +8,7 @@ its health probes are in <a href="#docs/administration">Administration</a>.</p>
 
 <p>coraine is one binary plus the plugins it loads at start. With the corDB store it needs <b>no other
 service</b>. The MongoDB store needs a MongoDB server; the TimescaleDB history needs PostgreSQL with the
-TimescaleDB extension, the MongoDB history (coraine after 0.8.0) a MongoDB server.</p>
+TimescaleDB extension, the MongoDB history (coraine 0.9.0) a MongoDB server.</p>
 
 <ul class="g-cards">
   <li><a href="#docs/installation" data-scroll="apt">apt<span>Ubuntu 26.04, Ubuntu 24.04 LTS, Debian 13 - amd64 and arm64. A systemd service included.</span></a></li>
@@ -41,13 +41,13 @@ sudo apt update &amp;&amp; sudo apt install coraine        <span class="c"># or 
 <ul>
   <li><b>Components.</b> <code>main</code> holds the releases; <code>testing</code> holds builds of a commit between
   releases - put <code>testing</code> in place of <code>main</code> on the <code>deb</code> line.</li>
-  <li><b>Versions.</b> <code>0.8.0+&lt;dist&gt;</code> for the release; <code>0.8.0+&lt;dist&gt;.&lt;N&gt;</code> for a package
-  revision - the release built again with a fix of c³'s, the broker the same; <code>0.8.0+&lt;dist&gt;.&lt;YYYYMMDD&gt;.git&lt;sha8&gt;</code>
+  <li><b>Versions.</b> <code>0.9.0+&lt;dist&gt;</code> for the release; <code>0.9.0+&lt;dist&gt;.&lt;N&gt;</code> for a package
+  revision - the release built again with a fix of c³'s, the broker the same; <code>0.9.0+&lt;dist&gt;.&lt;YYYYMMDD&gt;.git&lt;sha8&gt;</code>
   for a build of a later commit of <code>main</code> (component <code>testing</code>). Each sorts after the one before it and
   before the next release, so <code>apt upgrade</code> installs a revision over its release and a build of a commit over
   both. <code>&lt;dist&gt;</code> is <code>ubuntu26.04</code>, <code>ubuntu24.04</code> or <code>debian13</code>.</li>
   <li><b>Without the repository.</b> Each run of the <code>Packages</code> workflow keeps its <code>.deb</code> files as
-  artifacts (<code>debs-&lt;dist&gt;-&lt;arch&gt;</code>): <code>sudo apt install ./coraine_0.8.0+ubuntu24.04_amd64.deb</code>
+  artifacts (<code>debs-&lt;dist&gt;-&lt;arch&gt;</code>): <code>sudo apt install ./coraine_0.9.0+ubuntu24.04_amd64.deb</code>
   - apt resolves the dependencies.</li>
   <li><b>Dependencies</b> come from the distribution: OpenSSL, GEOS, libmicrohttpd, libmosquitto, libpq, zstd, and on
   Ubuntu 26.04 the MongoDB C driver v2. Ubuntu 24.04 and Debian 13 package only v1 of that driver, so there the package
@@ -109,7 +109,7 @@ docker run --rm -p 1026:1026 quay.io/seamware/coraine:&lt;tag&gt; --database cor
 docker run --rm -p 1026:1026 quay.io/seamware/coraine:&lt;tag&gt; --database mongoc --dbHost mongo</pre>
 <ul>
   <li><b>Tags.</b> <code>quay.io/seamware/coraine:&lt;version&gt;-&lt;date&gt;-&lt;sha&gt;</code> - one immutable tag per merge to
-  main (after a release its version reads <code>0.8.0-post</code>: <code>0.8.0-post-&lt;date&gt;-&lt;sha&gt;</code>), never <code>latest</code> - and the same with <code>-debug</code>, the debug flavour of that build.</li>
+  main (after a release its version reads <code>0.9.0-post</code>: <code>0.9.0-post-&lt;date&gt;-&lt;sha&gt;</code>), never <code>latest</code> - and the same with <code>-debug</code>, the debug flavour of that build.</li>
   <li><b>Two flavours.</b> <code>release</code>: traces compiled out, for deploying. <code>debug</code>: traces compiled in,
   for <code>--traceLevels</code> and for replaying a crash report from a release image of the same tag.</li>
   <li><b>Options</b> are the arguments after the image name, or <code>-e CORAINE_*</code> variables. The port is not
@@ -180,7 +180,7 @@ the background with the log in a file (<a href="#docs/administration/running">Fo
   <tr><td><code>none</code> <span class="muted">(default)</span></td><td>no history; the Temporal API has nothing to answer</td></tr>
   <tr><td><code>corDB</code></td><td>inside corDB's own store - it needs <code>--database corDB</code></td></tr>
   <tr><td><code>timescale</code></td><td>PostgreSQL + TimescaleDB, a database per tenant (<code>corh</code>, <code>corh_&lt;tenant&gt;</code>)</td></tr>
-  <tr><td><code>mongoc</code> <span class="muted">(coraine after 0.8.0)</span></td><td>MongoDB, a time-series collection, a database per tenant (<code>corh</code>, <code>corh-&lt;tenant&gt;</code>) - the server of <code>--database mongoc</code> or another one (<a href="#docs/installation" data-scroll="mongoc-history">below</a>)</td></tr>
+  <tr><td><code>mongoc</code> <span class="muted">(coraine 0.9.0)</span></td><td>MongoDB, a time-series collection, a database per tenant (<code>corh</code>, <code>corh-&lt;tenant&gt;</code>) - the server of <code>--database mongoc</code> or another one (<a href="#docs/installation" data-scroll="mongoc-history">below</a>)</td></tr>
   <tr><td><code>ramDB</code></td><td>a ring of the latest TRoE events in RAM - a dev/test tool; answers no temporal query</td></tr>
 </table>
 
@@ -257,7 +257,7 @@ queued; <code>kill -9</code>, a crash or an OOM kill loses it - up to 8&nbsp;MiB
 the database keeps up. Every broker writing to the same PostgreSQL should run with the same <code>--troeSqlIndexes</code>.</p>
 
 <h3 id="mongoc-history">MongoDB history (<code>--troe mongoc</code>)</h3>
-<p class="muted">coraine after 0.8.0.</p>
+<p class="muted">coraine 0.9.0.</p>
 <p>The temporal history in MongoDB, a database per tenant (<code>corh</code>, <code>corh-&lt;tenant&gt;</code>): the attribute
 instances in a time-series collection (<code>attrs</code>), the entity events in a plain one (<code>entities</code>). It may be
 the server of <code>--database mongoc</code> - in databases of its own, by <code>--troeName</code> - or another one. Works

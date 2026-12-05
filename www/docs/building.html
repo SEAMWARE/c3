@@ -52,7 +52,7 @@ SIGSEGV within seconds.</p>
 
 <h2 id="check"><span class="g-n">4</span>Check what the binary carries</h2>
 <pre>coraine --version            <span class="c"># without starting it</span>
-<span class="o">coraine 0.8.0
+<span class="o">coraine 0.9.0
 features: SUBSCRIPTIONS=1 REGISTRATIONS=1 GEOQ=1 CONTEXT_HOSTING=1 MONGOC=1 ...
 httpServer: mhd
 httpServers: mhd
@@ -189,7 +189,7 @@ build (<code>GEOQ</code>: 2026-10-14). A stripped file grows in 4 KiB pages, so 
   <tr><td>CORDB</td><td>the corDB repository not built: no <code>--database corDB</code> or <code>ramDB</code>, no <code>--troe corDB</code> or <code>ramDB</code>; at least one of <code>MONGOC</code> and <code>CORDB</code> stays on. Not with <code>--pgo</code> / <code>--tune</code> (their training runs corDB)</td><td>-2.1 MiB</td></tr>
   <tr><td>TROE_CORDB</td><td>corDB built without its history: no <code>--troe corDB</code>. Off by itself when <code>CORDB</code> is</td><td>-20 KiB</td></tr>
   <tr><td>TROE_TIMESCALE</td><td><code>timescale.so</code> not built: no <code>--troe timescale</code>, and libpq, Kerberos and LDAP not loaded</td><td>-2.3 MiB</td></tr>
-  <tr><td>TROE_MONGOC</td><td>the history plugin <code>troe/temporal/mongoc.so</code> not built: no <code>--troe mongoc</code>. It loads no library the store's <code>mongoc.so</code> does not (coraine after 0.8.0)</td><td>-92 KiB</td></tr>
+  <tr><td>TROE_MONGOC</td><td>the history plugin <code>troe/temporal/mongoc.so</code> not built: no <code>--troe mongoc</code>. It loads no library the store's <code>mongoc.so</code> does not (coraine 0.9.0)</td><td>-92 KiB</td></tr>
   <tr><td>Q_PREFILTER</td><td><code>mongoc</code>: every <code>q</code> value term reads the collection; storage format 1 - <a href="#docs/database-indexes">Database indexes</a></td><td></td></tr>
   <tr><td>DB_INDEXES</td><td>no declared indexes: no <code>--dbValueIndexes</code>, <code>/admin/indexes</code> answers 501</td><td></td></tr>
   <tr><td>MIGRATE</td><td><code>coraine-import</code> not built - <a href="#docs/migration">Migration</a>. The broker carries no import code either way</td><td>-1.3 MiB</td></tr>
@@ -221,7 +221,7 @@ cmake -DCOR_HTTP_SERVER=both       <span class="c"># the two, the broker running
   <tr><td>Dependencies</td><td>libmicrohttpd 1.0.10 and GnuTLS behind it: nine libraries, 7.29 MiB</td><td>corAlloc and libc - 12 KiB of corHttp, <b>-7.3 MiB</b> against libmicrohttpd</td></tr>
   <tr><td><code>--httpLoops</code></td><td>not used by the HTTP server; the cor:// listener's loops (at most 16)</td><td>the number of loops, 1-64; <code>0</code> (the default): one per core, at most four - the cor:// listener's too (at most 16)</td></tr>
   <tr><td><code>POLICY_API</code></td><td>yes</td><td>no - its port is a second listener, and corHttp has one</td></tr>
-  <tr><td>Profile-guided, tuned</td><td>yes</td><td>yes (coraine after 0.8.0)</td></tr>
+  <tr><td>Profile-guided, tuned</td><td>yes</td><td>yes (coraine 0.9.0)</td></tr>
 </table>
 <p><b>Both</b> (<code>COR_HTTP_SERVER=both</code>, <code>coraine-build --http-server both</code>): the broker carries
 the two and runs the one <code>--httpServer</code> names (<code>CORAINE_HTTPSERVER</code>), libmicrohttpd by default
@@ -232,7 +232,7 @@ corRest each backend file then defines its functions under its own suffix (<code
 its functions directly. <code>POLICY_API</code> is in a <code>both</code> build, and the broker refuses to start it, or
 <code>--https</code>, on the built-in server. <code>--pgo</code> and <code>--tune</code> take one server, not
 <code>both</code>: their training runs the broker on its default server, so the other would be compiled as code never
-run (coraine after 0.8.0; 0.8.0 trains with <code>mhd</code> alone).</p>
+run (coraine 0.9.0; 0.8.0 trains with <code>mhd</code> alone).</p>
 <p>The value reaches CMake and corRest's own make, and decides whether libmicrohttpd is on the link line at
 all: <code>ldd coraine</code> shows it took, and a running broker reports the one it runs as
 <code>build.httpServer</code> on <code>GET /build</code>, and the ones it is built with as

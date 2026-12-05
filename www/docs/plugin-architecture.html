@@ -77,7 +77,7 @@ bridge carries values to and from something that is not an NGSI-LD client, and a
 <table class="gtable">
   <tr><th>Kind</th><th>Loaded by</th><th>From <code>&lt;base&gt;/</code></th><th>Register symbol, fills</th><th>Active</th><th>Bundled</th></tr>
   <tr><td>current state</td><td><code>--database</code>, <code>-db</code></td><td><code>db/currentState/</code></td><td><code>dbRegister</code>, <code>DbDriver</code></td><td>one</td><td><code>mongoc</code> (default), <code>corDB</code>, <code>ramDB</code></td></tr>
-  <tr><td>history (TRoE)</td><td><code>--troe</code></td><td><code>troe/temporal/</code></td><td><code>troeRegister</code>, <code>TroeDriver</code></td><td>one</td><td><code>none</code> (default), <code>corDB</code>, <code>ramDB</code>, <code>timescale</code>, <code>mongoc</code> (coraine after 0.8.0)</td></tr>
+  <tr><td>history (TRoE)</td><td><code>--troe</code></td><td><code>troe/temporal/</code></td><td><code>troeRegister</code>, <code>TroeDriver</code></td><td>one</td><td><code>none</code> (default), <code>corDB</code>, <code>ramDB</code>, <code>timescale</code>, <code>mongoc</code> (coraine 0.9.0)</td></tr>
   <tr><td>API services</td><td><code>--apiPlugins</code>, <code>-api</code></td><td><code>api/</code></td><td><code>apiRegister</code>, <code>ApiPlugin</code></td><td>up to 16</td><td><code>admin</code></td></tr>
   <tr><td>transport</td><td><code>--transports</code></td><td><code>transport/</code></td><td><code>transportRegister</code>, <code>TransportDriver</code></td><td>up to 4</td><td><code>ws</code> - <a href="#docs/websocket">WebSocket</a></td></tr>
   <tr><td>bridge</td><td><code>--bridges</code>, <code>-br</code></td><td><code>bridge/</code></td><td><code>bridgeRegister</code>, <code>BridgeDriver</code></td><td>up to 8</td><td><code>loopback</code>; <code>mqtt</code>, <code>modbus</code>, <code>dds</code>, <code>ckan</code>, <code>aas</code>, <code>opcua</code>, <code>cep</code> from their own repositories</td></tr>
@@ -91,7 +91,7 @@ are not plugins - they are built into corRest.</p>
 plugin's own <code>troeRegister</code> - the same store, the same lock, the same log - so it needs
 <code>--database corDB</code>; with another store the broker stops: <code>TRoE 'corDB' keeps the history inside the
 corDB store - it needs --database corDB (not '&lt;store&gt;')</code>. Another store's history goes to an external server
-(<code>timescale</code>, or <code>mongoc</code> after 0.8.0).</p>
+(<code>timescale</code>, or <code>mongoc</code> from 0.9.0).</p>
 </div>
 <div class="g-callout">
 <p><b>A transport is not a bridge.</b> A transport - like HTTP and cor:// - is how a client reaches the broker's
@@ -109,7 +109,7 @@ A bridge never answers a request.</p>
   <tr><td><code>corDB</code></td><td>history</td><td>the history inside the corDB store; on disk with <code>--dbDir</code></td></tr>
   <tr><td><code>ramDB</code></td><td>history</td><td>a ring of the most recent TRoE events in RAM, nothing on disk, shown by <code>/admin/troe/dump</code> - dev and test</td></tr>
   <tr><td><code>timescale</code></td><td>history</td><td>TimescaleDB / PostgreSQL (hypertables)</td></tr>
-  <tr><td><code>mongoc</code></td><td>history</td><td>MongoDB, on a time-series collection; the libraries of the current-state <code>mongoc.so</code>, nothing more (coraine after 0.8.0)</td></tr>
+  <tr><td><code>mongoc</code></td><td>history</td><td>MongoDB, on a time-series collection; the libraries of the current-state <code>mongoc.so</code>, nothing more (coraine 0.9.0)</td></tr>
   <tr><td><code>admin</code></td><td>API</td><td><code>/admin/health</code>, <code>/admin/version</code>, <code>/admin/log</code> (GET, PUT, POST, PATCH, DELETE for <code>verbose</code>, <code>info</code> and <code>traceLevels</code>), <code>/admin/log/lines</code> (the recent log, kept in memory), <code>/admin/tenants</code>, <code>/admin/plugins</code>, <code>/admin/bridges/{bridge}/inventory</code>, <code>/admin/config</code> (every option, a secret masked), <code>/admin/probes</code> (what the code decided, for the functional tests)</td></tr>
   <tr><td><code>ws</code></td><td>transport</td><td>WebSocket, upgraded from <code>GET /ngsi-ld/v1/ws</code> on the HTTP port</td></tr>
   <tr><td><code>fdsc</code></td><td>auth</td><td>the FIWARE Data Space Connector's tokens and policies, decided as Data Space Connector 10.87.0 decides them; libcrypto</td></tr>
@@ -132,7 +132,7 @@ A bridge never answers a request.</p>
 <code>coraine -u</code> ends with the directory it uses.</p>
 <pre>/opt/seamware/plugins/
 ├── db/currentState/    mongoc.so  corDB.so  ramDB.so
-├── troe/temporal/      none.so  ramDB.so  timescale.so  mongoc.so   <span class="c"># --troe corDB is corDB.so above; mongoc.so after 0.8.0</span>
+├── troe/temporal/      none.so  ramDB.so  timescale.so  mongoc.so   <span class="c"># --troe corDB is corDB.so above; mongoc.so from 0.9.0</span>
 ├── api/                admin.so
 ├── transport/          ws.so
 ├── auth/               fdsc.so  oidc.so
