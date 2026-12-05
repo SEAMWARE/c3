@@ -44,7 +44,7 @@ brew install seamware/c3/c3
 c3
 ```
 
-That is the release (0.9.0); `brew install --HEAD seamware/c3/c3` builds c³'s main instead, with the cor-libs' main.
+That is the release (0.9.1); `brew install --HEAD seamware/c3/c3` builds c³'s main instead, with the cor-libs' main.
 
 `c3` opens c³ in Google Chrome when it is installed (a window of its own), else in your default browser;
 `Ctrl-C` in the terminal stops it. `c3 -u` lists its options, `c3 --version` names the version.
@@ -69,8 +69,8 @@ cd c3 && make && sudo make install                  # c3 in /usr/local/bin, and 
 c3
 ```
 
-That is main. The release instead: `git clone -b v0.9.0` for c3 and the eight cor-libs (corMcp has no release
-tags - `git -C corMcp checkout 19cb21d26768`, the commit c³ 0.9.0 was tested with).
+That is main. The release instead: `git clone -b v0.9.1` for c3 and the eight cor-libs (corMcp has no release
+tags - `git -C corMcp checkout 19cb21d26768`, the commit c³ 0.9.1 was tested with).
 
 With Qt 6 WebEngine installed (`qt6-webengine-dev`), `make` also builds `c3-window`, c³'s own window; without
 it, c³ opens in Chrome or the default browser. [README.md](README.md#try-it) has the rest: example data, the
