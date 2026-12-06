@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
-# populateBroker.sh - AI Assist's populate_broker end to end (test/populateBroker.mjs): a c3 and two coraine brokers
-# on corDB in memory - one keeping temporal history (--troe corDB), one not (--troe none) - started here, stopped
-# at the end. Skipped when coraine or node is not installed.
+# populateBroker.sh - AI Assist's populate_broker end to end (test/populateBroker.mjs): a c3 and two coraine brokers -
+# one keeping temporal history (corDB with --troe corDB, its --dbDir in the test's own directory: one --dbDir is one
+# process's), one not (ramDB, --troe none) - started here, stopped at the end. Skipped when coraine or node is not installed.
 #
 # Copyright 2026 Seamware
 # SPDX-License-Identifier: Apache-2.0
@@ -30,9 +30,10 @@ up() {   # <name> <url> - wait until it answers
   echo "populateBroker: $1 did not start - $DIR/$1.log"; cat "$DIR/$1.log"; exit 1
 }
 
-coraine -p "$H" -db corDB -troe corDB -troeSync -corPort 0 > "$DIR/hist.log" 2>&1 &
+mkdir "$DIR/hist-db"
+coraine -p "$H" -db corDB -dbDir "$DIR/hist-db" -troe corDB -troeSync -corPort 0 > "$DIR/hist.log" 2>&1 &
 pids+=($!)
-coraine -p "$N" -db corDB -troe none -corPort 0 > "$DIR/plain.log" 2>&1 &
+coraine -p "$N" -db ramDB -troe none -corPort 0 > "$DIR/plain.log" 2>&1 &
 pids+=($!)
 "$C3" --port "$P" --no-browser --config "$DIR/c3.json" > "$DIR/c3.log" 2>&1 &
 pids+=($!)

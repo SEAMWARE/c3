@@ -91,7 +91,7 @@ tarball <code>coraine-dev</code> installs (<code>/usr/share/coraine/src/coraine-
 directory of git clones. Nothing is written outside the directory it is given, and root is not needed.</p>
 <pre>coraine-build --features REGISTRATIONS=OFF,SERVICE_EXECUTION=OFF,MONGOC=OFF ~/coraine-edge
 . ~/coraine-edge/install/env           <span class="c"># bin/ on PATH, the broker pointed at plugins/ and etc/</span>
-coraine --database corDB</pre>
+coraine --database ramDB               <span class="c"># in RAM only - corDB on disk takes a --dbDir this user can write</span></pre>
 <div class="g-scroll">
 <table class="g-opts">
   <tr><th>Option</th><th>What it does</th></tr>
@@ -268,8 +268,8 @@ when set, still decides). The worker pool is the same in both.</p>
 
 <h2 id="pgo">Profile-guided and tuned builds</h2>
 <p><code>make pgo</code> (<code>coraine-build --pgo</code>) builds the broker and its libraries instrumented,
-trains them on <code>test/perf/pgoTrain.sh</code> - perfRun's request shapes on corDB in RAM and on disk with
-history, a write that notifies, the three-broker forwarding chain over HTTP and cor:// - and rebuilds them with
+trains them on <code>test/perf/pgoTrain.sh</code> - perfRun's request shapes on corDB on disk, without and with
+history (up to 0.9.1: corDB in RAM and on disk with history), a write that notifies, the three-broker forwarding chain over HTTP and cor:// - and rebuilds them with
 the profile: +1-10&nbsp;% per core against Release, about 6 minutes; the training needs <code>curl</code> and <code>wrk</code>. The image is built
 this way.</p>
 <p><code>make tune WORKLOAD=my-workload.json</code> (<code>coraine-build --tune</code>) trains on your workload

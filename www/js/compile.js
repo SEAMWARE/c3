@@ -1498,7 +1498,7 @@ export class Compile {
       cp.addEventListener('click', () => navigator.clipboard && navigator.clipboard.writeText(b.image));
       img.append(nm, cp);
       if (b.imageMiB) img.append(el('span', 'cp-note', t('{n} MiB', { n: b.imageMiB })));
-      img.append(el('span', 'cp-note', t('by hand: {command}', { command: 'docker run --rm -p 1026:1026 ' + b.image + ' --database corDB' })));
+      img.append(el('span', 'cp-note', t('by hand: {command}', { command: 'docker run --rm -p 1026:1026 -v coraine-db:/var/lib/coraine/db ' + b.image + ' --database corDB' })));
       row(t('Image'), img);
       if (b.imageFile) {
         const fb = el('span', 'cp-chips');
@@ -1530,7 +1530,7 @@ export class Compile {
     runIt.title = t('Run: this build in the form, natively');
     runIt.addEventListener('click', () => window.dispatchEvent(new CustomEvent('c3:run', { detail: { build: b.name } })));
     const ri = el('span', 'cp-chips');
-    ri.append(runIt, el('span', 'cp-note', t('opens Run with this build - by hand: {command}', { command: '. ' + b.install + '/env; ' + (b.executable || 'coraine') + ' --database corDB' })));
+    ri.append(runIt, el('span', 'cp-note', t('opens Run with this build - by hand: {command}', { command: '. ' + b.install + '/env; ' + (b.executable || 'coraine') + ' --database ramDB' })));
     if (b.state === 'succeeded') row('', ri);
 
   }

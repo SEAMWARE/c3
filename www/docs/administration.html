@@ -291,7 +291,7 @@ the current state, and every instance of a cluster writes to the one history - a
 <!-- ======================================================================= -->
 <h2 id="memory">Memory budget</h2>
 <p>In a container with a memory limit, a process over it is killed by the kernel - SIGKILL, exit 137, no warning - and
-with corDB in RAM everything it held goes with it. coraine keeps a budget below the limit and turns requests away
+with ramDB everything it held goes with it (corDB replays its <code>--dbDir</code> at the next start). coraine keeps a budget below the limit and turns requests away
 before it gets there:</p>
 <table class="gtable">
   <tr><th>Memory used</th><th>What happens</th></tr>
