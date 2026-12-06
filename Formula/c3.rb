@@ -2,7 +2,7 @@
 # c3.rb - the Homebrew formula of c³. This repository is its tap (INSTALL.md):
 #
 #   brew tap seamware/c3 https://github.com/SEAMWARE/c3
-#   brew install seamware/c3/c3            the release: c3 v0.9.1, the cor-libs coraine 0.9.1 tagged
+#   brew install seamware/c3/c3            the release: c3 v0.10.0, the cor-libs coraine 0.10.0 tagged
 #   brew install --HEAD seamware/c3/c3     c3's main, with the cor-libs' main
 #
 # Built on the Mac from the sources: c3, corMcp (AI Assist's tool server) and the eight
@@ -21,14 +21,14 @@ class C3 < Formula
 
   #
   # The release: c3's tag; the cor-libs at the tag coraine's release put on them (the commits coraine
-  # 0.9.1 was built from); corMcp, not part of coraine, at the commit this c3 release was tested with
+  # 0.10.0 was built from); corMcp, not part of coraine, at the commit this c3 release was tested with
   #
   stable do
-    url "https://github.com/SEAMWARE/c3.git", tag: "v0.9.1"
+    url "https://github.com/SEAMWARE/c3.git", tag: "v0.10.0"
 
     COR_LIBS.each do |repo|
       resource repo do
-        url "https://github.com/SEAMWARE-cor/#{repo}.git", tag: "v0.9.1"
+        url "https://github.com/SEAMWARE-cor/#{repo}.git", tag: "v0.10.0"
       end
     end
 
