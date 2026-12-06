@@ -24,7 +24,10 @@ trained on your workload) and <a href="#docs/database-indexes">Database indexes<
   <li><b>The HTTP server</b> - <code>corHttp</code>, the built-in epoll server, with no external dependency; or
   libmicrohttpd (the default of the image and the packages).</li>
   <li><b>The current-state database</b> - <code>--database corDB</code>, the entities in the broker's own RAM
-  (on disk too with <code>--dbDir</code>); or <code>--database mongoc</code>, the entities in a MongoDB server.</li>
+  and on disk in <code>--dbDir</code>; <code>--database ramDB</code>, the same store in RAM only; or <code>--database
+  mongoc</code>, the entities in a MongoDB server. "corDB in RAM" in a figure is corDB with no <code>--dbDir</code>, as it
+  ran up to 0.9.1 - the store <code>ramDB</code> is (the same code, built without the disk); from 0.10.0 corDB is always
+  on disk.</li>
 </ul>
 <p><b>Every rate is per core</b> unless it says otherwise: the broker is pinned to a stated number of
 <b>physical</b> cores (the SMT siblings left out, the topology read from <code>/sys</code>), and the load

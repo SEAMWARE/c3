@@ -56,7 +56,7 @@ Then:
 ```sh
 make                                                   # ./c3
 
-coraine -db corDB -p 1090 --transports ws &            # a broker, in RAM, on a port of its own, with its WebSocket transport
+coraine -db ramDB -p 1090 --transports ws &            # a broker, in RAM only, on a port of its own, with its WebSocket transport
 examples/factory.sh http://localhost:1090              # 25 entities with Relationships, locations, areas and routes
 examples/live.sh http://localhost:1090 &               # ... and its robots at work: the values change every 0.5 s
 examples/factory.sh http://localhost:1090 300          # ... and 300 sensors more, to page through
@@ -910,7 +910,10 @@ needs runs in a container beside the broker:
 
 - **Current state DB** (`--database`) corDB, ramDB or mongoc. corDB is on disk (`--dbDir`): natively the
   directory chosen (the folder picker of Compile's directory of clones) or, empty, c³'s `<run>/<name>/data`;
-  in a container the volume `c3-broker-<name>` at `/data`. **Forget and delete data** deletes c³'s directory
+  in a container the volume `c3-broker-<name>` at `/data` - always: a broker kept as corDB in RAM (an older c³) gets
+  its directory too, as coraine 0.10.0 has no corDB in RAM (without `--dbDir` it takes `/var/lib/coraine/db`, which a
+  user cannot write). c³'s run directory holds a `.trackerignore`: a desktop's file indexer does not read the
+  snapshots of the corDB directories in it. **Forget and delete data** deletes c³'s directory
   and volume only, never a directory chosen. ramDB is in memory only (greyed for a coraine whose `--version`
   has no plugins line: whether it has ramDB is not known).
 - **History DB** (`--troe`) none, corDB, timescale or mongoc (coraine 0.9.0).
@@ -1135,7 +1138,7 @@ opens (`GET /api/run/dds/files`), and the mapper opens on it.
   on, so it must reach it - DDS discovery is multicast, on that host or its network. c³ starts a broker of its own for it (`POST /api/run/dds/discover`): the form's source
   (the installed broker, a build, or the image: the container `c3-broker-<name>.discover`, `--rm`, its
   entry point under `timeout 120` - it ends by itself if c³ does not stop it) and the domain, transport and interfaces, the dds bridge
-  alone, corDB in memory, no history, the admin API, a free port from 39026, its directory
+  alone, ramDB (in RAM only), no history, the admin API, a free port from 39026, its directory
   `<run>/<name>.discover/` (a container's output into `broker.log` before it is removed). One
   `GET /admin/bridges/dds/inventory` (coraine with bridge ABI 14), which the bridge answers once discovery
   has been quiet for 3 s (at most 10 s - "still announcing" when it ran out), and the broker is stopped

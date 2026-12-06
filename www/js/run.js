@@ -942,7 +942,7 @@ export class Run {
       }
     });
     field('cwd', t('Working directory'), t('its own directory in c³'));
-    field('command', t('Command line'), '--port 1026 -db corDB', true);
+    field('command', t('Command line'), '--port 1026 -db ramDB', true);
     const acts = el('div', 'racts');
     const st = button(t('Start'), 'primary', () => onStart({ name: v.name.trim(), from: 'command', set: 'cordb', exe: v.exe.trim(), cwd: v.cwd.trim(), env: v.env.trim(), command: v.command.trim() }));
     st.title = t('Start it - from then on one of c³\'s brokers: its log kept, Stop and Restart here');
@@ -1315,7 +1315,7 @@ export class Run {
 
     const cmd = d.from === 'command';
     const meta = cmd ? [this.sourceLabel(d), t('natively'), t('its own command line')] : [this.sourceLabel(d), d.where === 'container' ? t('in a container') : t('natively'),
-      d.store === 'corDB' ? (d.dbDir ? t('{store} on disk', { store: d.store }) : t('{store} in RAM', { store: d.store })) : d.store,
+      d.store === 'corDB' ? t('{store} on disk', { store: d.store }) : d.store,
       t('history {name}', { name: d.history })];
     if (d.bridges && d.bridges.length) meta.push(t('bridges {list}', { list: d.bridges.join(', ') }));
     if (d.ckan && d.ckan.length) meta.push('CKAN ' + d.ckan.join(', '));
@@ -1335,7 +1335,7 @@ export class Run {
       main.append(el('div', 'rwhy' + (b.state === 'failed' ? ' bad' : ''), b.why));
     }
     const where = cmd ? [d.env, d.exe, d.command].filter(Boolean).join(' ') + (d.cwd ? '   (' + t('in {dir}', { dir: d.cwd }) + ')' : '')
-      : b.dataDir ? t('data in {dir}', { dir: b.dataDir }) : b.volume ? t('data in the volume {volume}', { volume: b.volume }) : t('data in RAM only');
+      : b.dataDir ? t('data in {dir}', { dir: b.dataDir }) : b.volume ? t('data in the volume {volume}', { volume: b.volume }) : d.store === 'mongoc' ? t('data in MongoDB') : t('data in RAM only');
     main.append(el('div', 'rmeta mono', where));
     item.append(main);
 

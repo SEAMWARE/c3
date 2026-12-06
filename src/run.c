@@ -2095,8 +2095,15 @@ static bool defParse(CorNode* oP, Def* dP, char* err, int errLen)
     return false;
   }
 
+  //
+  // corDB is on disk: its --dbDir is c3's (natively <run>/<name>/data, or the directory chosen; a container's volume).
+  // coraine after 0.9.1 has no corDB in RAM - without --dbDir it takes /var/lib/coraine/db, which a user cannot
+  // write; in RAM only is ramDB. A command is the user's own: c3 adds nothing to it
+  //
   if (strcmp(dP->store, "corDB") != 0)
     dP->dbDir = false;
+  else if (strcmp(dP->from, "command") != 0)
+    dP->dbDir = true;
   if (!dP->dbDir || (strcmp(dP->where, "container") == 0))
     dP->dbPath[0] = 0;                           // a container's is its volume
 
@@ -7157,7 +7164,7 @@ static int discoverGet(const Discovery* xP, const char* path, int timeoutMs, Str
 
 // -----------------------------------------------------------------------------
 //
-// discoverPrepare - the form's broker, as little of it as the discovery needs: its own name, corDB in memory,
+// discoverPrepare - the form's broker, as little of it as the discovery needs: its own name, ramDB (in RAM only),
 // the one bridge and the admin API - no file of one's own, no mapping, no other bridge's source
 //
 static void discoverPrepare(Def* dP, const char* bridge)
@@ -7166,7 +7173,7 @@ static void discoverPrepare(Def* dP, const char* bridge)
 
   snprintf(name, sizeof(name), "%.50s.discover", dP->name);
   snprintf(dP->name, sizeof(dP->name), "%s", name);
-  snprintf(dP->store, sizeof(dP->store), "corDB");
+  snprintf(dP->store, sizeof(dP->store), "ramDB");
   snprintf(dP->history, sizeof(dP->history), "none");
   snprintf(dP->bridges, sizeof(dP->bridges), "%s", bridge);
   dP->dbDir             = false;
@@ -9768,6 +9775,20 @@ bool runInit(void)
   snprintf(dash.logPath, sizeof(dash.logPath), "%s/services/c3-dashboard.log", runDir);
   dirsMake(runDir);
   dirsMake(svcDir);
+
+  //
+  // A desktop's file indexer (GNOME's localsearch) reads every new file under $HOME - corDB's snapshots too, on the
+  // broker's cores (coraine doc/performance.md: a quarter of its throughput). A .trackerignore marks c3's run
+  // directory, and the native brokers' corDB directories in it, as not to be indexed
+  //
+  char ignore[2100];
+  snprintf(ignore, sizeof(ignore), "%s/.trackerignore", runDir);
+  if (access(ignore, F_OK) != 0)
+  {
+    int fd = open(ignore, O_WRONLY | O_CREAT | O_CLOEXEC, 0644);
+    if (fd >= 0)
+      close(fd);
+  }
 
   engineFind();
 

@@ -10,12 +10,13 @@ durable (an append log and snapshots), and with <code>--troe corDB</code> the sa
 <p>One library, three shared objects, all built by its makefile:</p>
 <table class="gtable">
   <tr><th>Plugin</th><th>Selected with</th><th>What it is</th></tr>
-  <tr><td><code>db/currentState/corDB.so</code></td><td><code>--database corDB</code></td><td>the current-state store, in RAM or on disk; its own <code>troeRegister</code> is <code>--troe corDB</code></td></tr>
+  <tr><td><code>db/currentState/corDB.so</code></td><td><code>--database corDB</code></td><td>the current-state store, on disk in <code>--dbDir</code> (default <code>/var/lib/coraine/db</code>; coraine 0.10.0 - up to 0.9.1 in RAM without it); its own <code>troeRegister</code> is <code>--troe corDB</code></td></tr>
   <tr><td><code>db/currentState/ramDB.so</code></td><td><code>--database ramDB</code></td><td>the same sources built with <code>COR_DB_RAM_ONLY=1</code>: no disk, so <code>--dbDir</code> and the other disk options are unknown options, and <code>--troe corDB</code> is refused. Its options: <code>--dbLockPrefer</code>, <code>--dbValueIndexes</code></td></tr>
   <tr><td><code>troe/temporal/ramDB.so</code></td><td><code>--troe ramDB</code></td><td>a ring of the broker's last 256 TRoE events in RAM, shown by <code>/admin/troe/dump</code> - for tests</td></tr>
 </table>
-<pre>coraine --database corDB                                  <span class="c"># in RAM: a restart starts empty</span>
-coraine --database corDB --dbDir /var/lib/coraine         <span class="c"># durable</span>
+<pre>coraine --database ramDB                                  <span class="c"># in RAM only: a restart starts empty</span>
+coraine --database corDB                                  <span class="c"># durable, in /var/lib/coraine/db</span>
+coraine --database corDB --dbDir /var/lib/coraine         <span class="c"># durable, elsewhere</span>
 coraine --database corDB --dbDir /var/lib/coraine --troe corDB   <span class="c"># durable, with history</span></pre>
 <p>A plugin is loaded as every DB plugin is (<a href="#docs/plugin-architecture/loading">Plugin architecture</a>): the
 broker checks the interface stamp, then calls <code>dbRegister</code>, which fills the <code>DbDriver</code> with
@@ -361,10 +362,13 @@ request: <a href="#docs/extreme-performance">Extreme performance</a>.</p>
   <tr><td>--troeInstanceCap<span class="env">CORAINE_TROEINSTANCECAP</span></td><td>1000000</td><td>with <code>--troe corDB</code> only</td></tr>
 </table>
 <div class="g-callout warn">
-<p><b>A disk option without <code>--dbDir</code> stops the start.</b> <code>--dbSync</code>,
-<code>--dbSyncInterval</code>, <code>--dbSnapshotEvery</code> and <code>--dbCompress</code> act on the disk; given without
-<code>--dbDir</code> - on the command line, in the configuration file or in the environment - each is named:
-<code>corDB: --dbSync without --dbDir - the store is in RAM only, there is no disk for it to act on</code>.</p>
+<p><b>The default <code>--dbDir</code> is <code>/var/lib/coraine/db</code>, which a user other than the package's cannot
+write.</b> The start is then refused, with the way out: <code>corDB: --dbDir '/var/lib/coraine/db' (the default):
+Permission denied - give a --dbDir this user can write to, or --database ramDB for a store in RAM only</code>. An empty
+<code>--dbDir</code> is refused, and one <code>--dbDir</code> is one process's: a second broker or
+<code>coraine-import</code> on it does not start (coraine 0.10.0). Up to 0.9.1 the store is in RAM without
+<code>--dbDir</code>, and a disk option (<code>--dbSync</code>, <code>--dbSyncInterval</code>,
+<code>--dbSnapshotEvery</code>, <code>--dbCompress</code>) without it stops the start.</p>
 </div>
 
 <h2 id="build">Building it</h2>

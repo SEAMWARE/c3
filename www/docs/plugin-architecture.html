@@ -103,7 +103,7 @@ A bridge never answers a request.</p>
 <table class="gtable">
   <tr><th>Plugin</th><th>Kind</th><th></th></tr>
   <tr><td><code>mongoc</code></td><td>current state</td><td>MongoDB through libmongoc v2: <code>$geoNear</code>, persistence, context hosting, a database per tenant. The default.</td></tr>
-  <tr><td><code>corDB</code></td><td>current state</td><td>in-process, GEOS geo-filtering, per-tenant isolation; in RAM, or on disk with <code>--dbDir</code> (a log and snapshots). With <code>--troe corDB</code>, its history too.</td></tr>
+  <tr><td><code>corDB</code></td><td>current state</td><td>in-process, GEOS geo-filtering, per-tenant isolation; on disk, in <code>--dbDir</code> (default <code>/var/lib/coraine/db</code>; a log and snapshots - coraine 0.10.0, up to 0.9.1 in RAM without it). With <code>--troe corDB</code>, its history too.</td></tr>
   <tr><td><code>ramDB</code></td><td>current state</td><td>corDB in RAM only - no disk options, no <code>--troe corDB</code>: the fastest store, for pub/sub where a restart may start empty</td></tr>
   <tr><td><code>none</code></td><td>history</td><td>no history. The default.</td></tr>
   <tr><td><code>corDB</code></td><td>history</td><td>the history inside the corDB store; on disk with <code>--dbDir</code></td></tr>

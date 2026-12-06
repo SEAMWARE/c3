@@ -274,8 +274,9 @@ broker:</p>
   <tr><td>the mqtt bridge, no bridge configuration file</td><td>Mosquitto (<code>eclipse-mosquitto:2</code>)</td></tr>
 </table>
 <ul>
-  <li>Each field has a <b>?</b> that says what it is. The <b>current state DB</b> - corDB (on disk: a directory chosen
-  with a folder picker, or c³'s own; a container's volume), ramDB (in memory only) or mongoc; <b>Forget and delete
+  <li>Each field has a <b>?</b> that says what it is. The <b>current state DB</b> - corDB (always on disk: a directory chosen
+  with a folder picker, or c³'s own - its run directory has a <code>.trackerignore</code>, so a desktop's file indexer
+  leaves the snapshots alone; a container's volume), ramDB (in memory only) or mongoc; <b>Forget and delete
   data</b> never deletes a directory chosen - the <b>history DB</b> (<code>--troe</code> none, corDB, timescale or
   mongoc - coraine 0.9.0), the port and health port, the grace period (seconds from SIGTERM to SIGKILL), the WebSocket transport,
   the admin API, distributed operations, <code>-v</code>.</li>
@@ -361,7 +362,7 @@ opens on it.</p>
   the proposals give (Robot).</li>
   <li><b>Discover</b> asks the DDS system what it announces: c³ joins its domain from the machine it runs on, so it
   must reach it - DDS discovery is multicast, on that host or its network. It starts a broker of c³'s own on the domain, transport and interfaces (the form's: the installed one, a build or the image,
-  the dds bridge alone, in memory), asks its bridge once what was announced - it answers when discovery has been quiet
+  the dds bridge alone, ramDB - in RAM only), asks its bridge once what was announced - it answers when discovery has been quiet
   for 3 s, at most 10 s - and stops it: a few seconds. <b>Import inventory.json</b> reads the list a DDS discovery tool
   wrote. <b>show ROS 2 housekeeping</b> - its discovery and log topics, every node's parameter services - hidden
   otherwise.</li>
@@ -495,7 +496,7 @@ entities - an AssetChannel (coraine's <a href="https://github.com/SEAMWARE/corai
 <h2 id="explore">Explore - the graph and the map</h2>
 <p>A broker's URL and <b>Connect</b>. The next start connects to the last broker by itself, with the types picked last
 time. The examples in c³'s repository fill a broker to try it on:</p>
-<pre>coraine -db corDB -p 1090 --transports ws &amp;            <span class="c"># a broker in RAM, with its WebSocket transport</span>
+<pre>coraine -db ramDB -p 1090 --transports ws &amp;            <span class="c"># a broker in RAM only, with its WebSocket transport</span>
 examples/factory.sh http://localhost:1090              <span class="c"># 25 entities: Relationships, locations, areas, routes</span>
 examples/live.sh http://localhost:1090 &amp;               <span class="c"># ... its robots at work: values change every 0.5 s</span>
 examples/ckan-bikes.sh http://localhost:1090           <span class="c"># open data: Boston's bike stations and districts</span></pre>

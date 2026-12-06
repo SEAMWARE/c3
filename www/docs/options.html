@@ -1285,7 +1285,8 @@ plugin itself. <code>coraine -u</code> lists the short names it finds in the plu
   <li><code>mongoc</code> - MongoDB (<a href="#docs/options" data-scroll="mongoc">Plugin: mongoc</a>). The default, so
 a broker started without the option needs a MongoDB server - unless it is built without mongoc (<code>MONGOC=OFF</code>):
 its default is then <code>corDB</code>.</li>
-  <li><code>corDB</code> - the store in the broker's own memory, in RAM or also on disk with <code>--dbDir</code> (<a
+  <li><code>corDB</code> - the store in the broker's own memory, kept on disk in <code>--dbDir</code> (default
+<code>/var/lib/coraine/db</code>; coraine 0.10.0 - up to 0.9.1 in RAM without <code>--dbDir</code>) (<a
 href="#docs/options" data-scroll="cordb">Plugin: corDB</a>).</li>
   <li><code>ramDB</code> - corDB built without the disk: a restart starts empty (<a
 href="#docs/installation/ramdb">ramDB</a>).</li>
@@ -1300,8 +1301,9 @@ left by another build), and <code>-u</code> does not offer it - corDB and ramDB 
 DB plugin 'corDB': this broker was built without corDB (COR_FEATURE_CORDB) - corDB and ramDB are its; --database mongoc</pre>
 <p>An option of another plugin is an unknown option: <code>coraine --database ramDB --dbDir /x</code> answers
 <code>coraine: unrecognized option: --dbDir</code>.</p>
-<pre>coraine --database corDB                      <span class="c"># in RAM, no external service</span>
-coraine --database corDB --dbDir /var/lib/coraine</pre>
+<pre>coraine --database corDB                      <span class="c"># no external service; on disk in /var/lib/coraine/db</span>
+coraine --database corDB --dbDir /srv/coraine <span class="c"># on disk elsewhere</span>
+coraine --database ramDB                      <span class="c"># in RAM only: a restart starts empty</span></pre>
 
 <h3 id="troe"><code>--troe</code></h3>
 <table class="g-opts">
@@ -1586,8 +1588,9 @@ coraine --dbValueIndexes '[{"attribute": "https://example.org/speed", "type": "h
 <h2 id="cordb">Plugin: corDB</h2>
 <p>Loaded by <code>--database corDB</code>.</p>
 <p>The current state in the broker's own memory: one store per tenant, a tree of the Entities, Subscriptions and
-Registrations with its indexes, behind a read-write lock. Without <code>--dbDir</code> it is in RAM only and a restart
-starts empty. With <code>--dbDir</code> every write also appends its effect to a memory-mapped log, synced on a timer,
+Registrations with its indexes, behind a read-write lock. It is kept on disk, in <code>--dbDir</code> (default
+<code>/var/lib/coraine/db</code>; coraine 0.10.0 - up to 0.9.1 it was in RAM only without <code>--dbDir</code>): every
+write also appends its effect to a memory-mapped log, synced on a timer,
 with a snapshot as the log grows: a clean stop, <code>kill -9</code>, a crash or an OOM kill lose nothing that was
 acknowledged, a machine that dies at most the last sync interval. With <code>--troe corDB</code> the same store keeps
 the history. The plugin lives in the corDB library, which also builds <b>ramDB</b> (<code>--database ramDB</code>):
@@ -1601,7 +1604,7 @@ href="#docs/performance/durable">Performance</a>.</p>
 <h3 id="cordb-dbDir"><code>--dbDir</code></h3>
 <table class="g-opts">
   <tr><th>Short · variable · type</th><td><code>-dbDir</code> · <code>CORAINE_DBDIR</code> · String</td></tr>
-  <tr><th>Default</th><td>no default - the store is in RAM only, and a restart starts empty</td></tr>
+  <tr><th>Default</th><td><code>/var/lib/coraine/db</code> (coraine 0.10.0; up to 0.9.1 none - the store in RAM only)</td></tr>
   <tr><th>Values</th><td>a directory path</td></tr>
   <tr><th>Plugin</th><td>corDB</td></tr>
 </table>
@@ -1610,10 +1613,19 @@ href="#docs/performance/durable">Performance</a>.</p>
 <code>_</code> for the default one, each with its log segments (<code>log-&lt;N&gt;.cor</code>) and its latest
 snapshot (<code>snap-&lt;N&gt;.cor</code>). At start every tenant directory is loaded - the snapshot, then the log
 after it. A store written by a newer release (a storage format above this build's) stops the start and is left as it
-is. A directory that cannot be created stops the start: <code>corDB: --dbDir '&lt;dir&gt;': &lt;reason&gt;</code>.
-With <code>--troe corDB</code> the history is kept here too. <code>--dbSync</code>, <code>--dbSyncInterval</code>,
-<code>--dbSnapshotEvery</code> and <code>--dbCompress</code> act only with it.</p>
-<pre>coraine --database corDB --dbDir /var/lib/coraine
+is. A directory that cannot be created stops the start: <code>corDB: --dbDir '&lt;dir&gt;': &lt;reason&gt;</code> -
+the default too, for a user who cannot write <code>/var/lib</code>: <code>corDB: --dbDir '/var/lib/coraine/db' (the
+default): Permission denied - give a --dbDir this user can write to, or --database ramDB for a store in RAM only</code>.
+An empty <code>--dbDir</code> is refused: in RAM only is <code>ramDB</code>. One <code>--dbDir</code> is one process's:
+a second broker, or <code>coraine-import</code> while a broker runs on it, does not start - <code>corDB: --dbDir
+'&lt;dir&gt;' is in use by another process (a broker, or coraine-import) - one --dbDir is one process's</code>, exit
+code 1. With <code>--troe corDB</code> the history is kept here too. On a desktop, a directory under
+<code>$HOME</code> has its snapshots read by the file indexer, on the broker's cores (<a
+href="#docs/installation/cordb">corDB on disk</a>). All of this is coraine 0.10.0; up to 0.9.1 there is no default -
+the store is in RAM only without <code>--dbDir</code>, and <code>--dbSync</code>, <code>--dbSyncInterval</code>,
+<code>--dbSnapshotEvery</code> and <code>--dbCompress</code> without it stop the start.</p>
+<pre>coraine --database corDB                     <span class="c"># /var/lib/coraine/db</span>
+coraine --database corDB --dbDir /var/lib/coraine
 <span class="c"># a POST, a stop, a start on the same directory: the Entity is back</span>
 $ ls /var/lib/coraine /var/lib/coraine/_
 /var/lib/coraine:
@@ -1657,10 +1669,7 @@ A failure of the history log (<code>--troe corDB</code>) is repaired too: the hi
 failed is written anew from memory, as new segments that replace the old ones.
 <a href="#docs/administration/store-paused">Administration - A store that cannot write its log</a> has what is served
 and what is refused while paused, <code>/ready</code> and the metrics.</p>
-<p>Given without <code>--dbDir</code> it stops the start: <code>corDB: --dbSync without --dbDir - the store is in RAM
-only, there is no disk for it to act on</code>.</p>
-<p>An unknown value stops the start - with <code>--dbDir</code> only, as without it the option is not read:
-<code>corDB: --dbSync 'sometimes': interval, request or none</code>.</p>
+<p>An unknown value stops the start: <code>corDB: --dbSync 'sometimes': interval, request or none</code>.</p>
 <pre>coraine --database corDB --dbDir /var/lib/coraine --dbSync request</pre>
 
 <h3 id="cordb-dbSyncInterval"><code>--dbSyncInterval</code></h3>
@@ -1674,8 +1683,7 @@ only, there is no disk for it to act on</code>.</p>
 interval</code> it bounds what a machine that dies can lose; with <code>--dbSync request</code> a waiting write starts
 a round at once, and the interval is the longest the log goes unsynced without one. A value out of range stops the
 start: <code>coraine: value 0 for option '--dbSyncInterval' is inferior to its lower limit. Allowed range:
-1-60000</code>. Given without <code>--dbDir</code> it stops the start: <code>corDB: --dbSyncInterval without --dbDir -
-the store is in RAM only, there is no disk for it to act on</code>.</p>
+1-60000</code>.</p>
 
 <h3 id="cordb-dbSnapshotEvery"><code>--dbSnapshotEvery</code></h3>
 <table class="g-opts">
@@ -1688,9 +1696,7 @@ the store is in RAM only, there is no disk for it to act on</code>.</p>
 as much log as its last snapshot was big, so that the snapshots of a growing store cost in proportion to what is
 written. A snapshot is written on a thread of its own, in slices under the read lock; the log before it is then
 deleted, and a start replays only the log after it. Every tenant is also snapshotted at a clean stop (SIGTERM,
-SIGINT). Smaller: faster starts, more snapshot work while running. Given without <code>--dbDir</code> it stops the
-start: <code>corDB: --dbSnapshotEvery without --dbDir - the store is in RAM only, there is no disk for it to act
-on</code>.</p>
+SIGINT). Smaller: faster starts, more snapshot work while running.</p>
 
 <h3 id="cordb-dbCompress"><code>--dbCompress</code></h3>
 <table class="g-opts">
@@ -1704,8 +1710,7 @@ open segment, which writes append to, never. With it a segment rolls at 64 MiB i
 no snapshot drops - is mostly compressed segments. A start reads a compressed store with the option or without it, and
 a start with it compresses the finished segments a run without it left. libzstd (<code>libzstd.so.1</code>) is loaded
 only then; missing, the start is refused: <code>corDB: --dbCompress needs libzstd.so.1 (zstd) - not found</code>.
-Given without <code>--dbDir</code> it stops the start: <code>corDB: --dbCompress without --dbDir - the store is in RAM
-only, there is no disk for it to act on</code>. On disk, 100 000 Entities: 74 MB plain, 1.4 MB compressed (<a
+On disk, 100 000 Entities: 74 MB plain, 1.4 MB compressed (<a
 href="https://github.com/SEAMWARE-cor/corDB/blob/main/doc/persistence.md#6a---dbcompress">persistence § 6a</a>).</p>
 <pre>coraine --database corDB --dbDir /var/lib/coraine --dbCompress</pre>
 

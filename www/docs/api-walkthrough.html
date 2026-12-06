@@ -5,8 +5,8 @@
 <p class="lead">An entity created, read, queried, changed, watched and deleted - six requests, on a broker that
 needs no other service.</p>
 
-<pre>coraine --database corDB --troe none --apiPlugins admin -pp 2</pre>
-<p>corDB keeps the entities in the broker's own memory, <code>--troe none</code> keeps no history,
+<pre>coraine --database ramDB --troe none --apiPlugins admin -pp 2</pre>
+<p>ramDB keeps the entities in the broker's own memory only (corDB, the same store, also on disk), <code>--troe none</code> keeps no history,
 <code>-pp 2</code> indents the JSON it answers with. The examples use port 1026 and <code>curl</code>; the API is
 under <code>/ngsi-ld/v1</code>.</p>
 
