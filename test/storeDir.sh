@@ -41,6 +41,9 @@ expect() {
   local body='{"name":"s1","from":"'"$from"'"'"$img"',"where":"'"$4"'","store":"'"$1"'","dbDir":'"$2"',"dbPath":"'"$3"'","history":"none","port":39802,"healthPort":0}'
   local got; got=$(curl -s -o "$DIR/body" -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d "$body" "http://127.0.0.1:$P/api/run/command")
   if [ "$got" != 200 ]; then echo "storeDir: $6: HTTP $got: $(head -c 300 "$DIR/body")"; rc=1; return; fi
+  if [ "$4" = container ] && grep -q '"problem": "install docker' "$DIR/body"; then    # no container engine here (a macOS runner)
+    echo "storeDir: $6: no docker or podman on this machine - noted"; return
+  fi
   python3 -c "
 import json,sys
 d=json.load(open(sys.argv[1])); a=d['argv']
