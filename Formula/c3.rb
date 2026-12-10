@@ -52,9 +52,9 @@ class C3 < Formula
   depends_on "openssl@3"
   depends_on "python@3.13"                              # Migrate's readers (coraine's tools/migrate), with pymongo
 
-  resource "dnspython" do
-    url "https://files.pythonhosted.org/packages/76/49/900383b471c645a3c397f47b3211d1fcecb3a540c98f683494cdf86b33de/dnspython-2.9.2.tar.gz"
-    sha256 "8d4d39a513e649d634004ce4d39ade2352efcea472a0247535a5c2d18a9d7ba9"
+  resource "dnspython" do                               # 2.8.0: 2.9's build backend (uv_build) needs Rust from source
+    url "https://files.pythonhosted.org/packages/8c/8b/57666417c0f90f08bcafa776861060426765fdb422eb10212086fb811d26/dnspython-2.8.0.tar.gz"
+    sha256 "181d3c6996452cb1189c4046c61599b84a5a86e099562ffde77d26984ff26d0f"
   end
 
   resource "pymongo" do
