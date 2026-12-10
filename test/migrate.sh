@@ -4,6 +4,7 @@
 # test's own (they record their arguments; the readers' and the importer's work is coraine's, tested there):
 #
 #   - GET /api/run/migrate: the readers found ($C3_MIGRATE_DIR), python3 with pymongo
+#   - an installation's own python (<prefix>/libexec/venv, the Homebrew formula's) taken before the one in $PATH
 #   - a scan: the @context c3 writes (the user's file inlined, the terms added), rename.json, the reader's options
 #   - the tenants: renames (both readers), --tenantMax the target's (42 for corDB, 63 - 18 - len(--dbName) for mongoc);
 #     Orion-LD's scan
@@ -212,6 +213,23 @@ check "[b for b in d['brokers'] if b['name'] == 't1' and b['def']['ngsiv2'] is T
 fcheck "$DIR/c3.json" "[b for b in f['run']['brokers'] if b['name'] == 't1' and b['ngsiv2'] is True]" "t1's settings kept in c3.json"
 [ "$(req GET /api/run/migrate/log '')" = 200 ] && grep -q "migration into 't1' done" "$DIR/body" || fail "the migration's log: $(tail -3 "$DIR/body")"
 grep -q "mongodb://127.0.0.1:1" "$DIR/body" || fail "the reader's command is not in the log"
+
+#
+# Installed (Homebrew): the pages in <prefix>/share/c3/www, c3's own python in <prefix>/libexec/venv - taken before $PATH's
+#
+kill "$pid"; wait "$pid" 2>/dev/null
+PFX="$DIR/prefix"
+mkdir -p "$PFX/share/c3" "$PFX/libexec/venv/bin"
+WWW=$(cd "$(dirname "$C3")" && pwd)/www
+[ -d "$WWW" ] || WWW=$(cd "$(dirname "$C3")/../share/c3" 2>/dev/null && pwd)/www
+ln -s "$WWW" "$PFX/share/c3/www"
+ln -s "$(command -v python3)" "$PFX/libexec/venv/bin/python3"
+PYTHONPATH="$DIR/py" C3_MIGRATE_DIR="$TOOLS" XDG_DATA_HOME="$DIR/data" PATH="$DIR/bin:$PATH" \
+  "$C3" --port "$P" --no-browser --www "$PFX/share/c3/www" --config "$DIR/c3.json" > "$DIR/c3.log" 2>&1 &
+pid=$!
+for _ in $(seq 1 50); do curl -s -o /dev/null "http://127.0.0.1:$P/" && break; sleep 0.1; done
+[ "$(req GET /api/run/migrate '')" = 200 ] && check "d['tools']['python'] == '$PFX/libexec/venv/bin/python3' and d['tools']['pymongo'] is True" \
+  "an installation's own python (<prefix>/libexec/venv) before \$PATH's"
 
 [ $rc = 0 ] && echo "migrate: ok" || cat "$DIR/c3.log"
 exit $rc

@@ -121,9 +121,11 @@ program on the port is an error.</p>
   <code>curl</code>, <code>wrk</code>, <code>python3</code></td></tr>
   <tr><td>Operate</td><td>an installed <code>coraine</code> or a build of Compile's for a native broker; Docker or Podman
   for a broker in a container and for the services</td></tr>
-  <tr><td>Operate's Migrate</td><td>coraine's readers (<code>tools/migrate</code>), <code>python3</code> with
-  <code>pymongo</code> (<code>psycopg</code> for an Orion-LD TRoE), and <code>coraine-import</code> - in coraine's
-  package and image (<a href="#docs/c3" data-scroll="migrate">Migrate</a>)</td></tr>
+  <tr><td>Operate's Migrate</td><td>coraine's readers (<code>tools/migrate</code>) and <code>coraine-import</code> -
+  in coraine's package and image; <code>python3</code> with <code>pymongo</code> (Debian / Ubuntu:
+  <code>apt install python3-pymongo</code>; <code>python3-psycopg</code> for an Orion-LD TRoE) - c³ installed by
+  Homebrew has its own, in <code>&lt;prefix&gt;/libexec/venv</code>, taken before the one in <code>$PATH</code>
+  (<a href="#docs/c3" data-scroll="migrate">Migrate</a>)</td></tr>
   <tr><td>Dashboard</td><td>Docker or Podman, and WireCloud 2's image <code>wirecloud-fastapi:latest</code> built from
   its source (see <a href="#dashboard-image">below</a>)</td></tr>
   <tr><td>AI Assist</td><td>Claude Code (<code>claude</code>, logged in) and corMcp in <code>$PATH</code>, and

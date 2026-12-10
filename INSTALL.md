@@ -45,6 +45,7 @@ c3
 ```
 
 That is the release (0.10.0); `brew install --HEAD seamware/c3/c3` builds c³'s main instead, with the cor-libs' main.
+It brings its own Python with pymongo, for Operate's Migrate (from Orion / Orion-LD).
 
 `c3` opens c³ in Google Chrome when it is installed (a window of its own), else in your default browser;
 `Ctrl-C` in the terminal stops it. `c3 -u` lists its options, `c3 --version` names the version.
@@ -55,7 +56,8 @@ Newer c³: `brew update && brew upgrade seamware/c3/c3` (a `--HEAD` installation
 ## c³ on Linux
 
 Needs `gcc`, `make`, OpenSSL and zlib (Debian / Ubuntu: `apt install build-essential libssl-dev zlib1g-dev`)
-and a browser. c³ builds against the cor-libs, checked out beside it:
+and a browser; Operate's Migrate (from Orion / Orion-LD) also `python3` with pymongo (`apt install python3-pymongo`,
+and `python3-psycopg` for an Orion-LD history). c³ builds against the cor-libs, checked out beside it:
 
 ```sh
 mkdir seamware && cd seamware
