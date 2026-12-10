@@ -10,11 +10,12 @@
 //
 //   GET  /api/run/migrate              what a migration needs here (the readers, python and its modules) and the
 //                                      migration that runs or ran last
-//   GET  /api/run/migrate/target?name= the target's store: holds data already (true, false, null: not known)
+//   GET  /api/run/migrate/target?name= the target's store: holds data already (true, false, null: not known); the
+//                                      longest tenant name it takes (tenantMax: 63 - 18 - its database prefix)
 //   GET  /api/run/migrate/log          the last migration's (or scan's) log
-//   POST /api/run/migrate/scan         {the source, the target, the answers}: Orion - the reader's --scan with the answers
-//                                      given (the @context and the renames c3 writes); Orion-LD - an export to a
-//                                      stream, nothing imported (a dry run). Answered when it ends.
+//   POST /api/run/migrate/scan         {the source, the target, the answers}: the reader's --scan with the answers given
+//                                      (Orion: the @context and the renames c3 writes; both: the tenants' renames and
+//                                      --tenantMax, the target's). Answered when it ends.
 //   POST /api/run/migrate/start        {the same, backup}: the target held against a start, backed up when asked
 //                                      ("now"), the export, coraine-import, and - from Orion - the target's default user
 //                                      @context the one c3 wrote, the NGSIv2 API on. 202; GET /api/run/migrate follows it
@@ -23,7 +24,8 @@
 //            "troe": "<libpq connection string>" (Orion-LD's history; none: no history), "tenants": [...] (none: all),
 //            "target": "<a broker kept>", "context": "<a @context URL or file>" (Orion: the user's own, the base of the
 //            one c3 writes), "terms": {"<short>": "<IRI>"} (added to it), "vocab": true|false,
-//            "rename": {"entityTypes": {...}, "attributeNames": {...}, "metadataNames": {...}},
+//            "rename": {"entityTypes": {...}, "attributeNames": {...}, "metadataNames": {...}, "tenants": {...}} (Orion-LD:
+//            tenants only),
 //            "relationships": [...], "idRule": "...", "idRuleAll": true|false, "backup": "have" | "empty" | "now"}
 //
 // Where it lives: <run>/<target>/migrate/ - context.jsonld (the @context c3 writes: the user's and the terms added;
@@ -76,6 +78,7 @@ typedef struct Ask
   char      troe[1024];                          // orionld: the history's connection string; "": none
   char      tenants[2048];                       // comma-separated ("default": the default one); "": all
   char      target[65];
+  char      tenantMax[16];                       // the longest tenant name the target takes; "": not known
   char      context[1024];                       // orion: the user's @context, a URL or a file; "": none
   CorNode*  termsP;                              // orion: {short: IRI}
   bool      vocab;
@@ -409,6 +412,11 @@ static bool askParse(CorHttpConn* connP, Ask* aP, bool start, char* err, int err
       !str(oP, "backup", aP->backup, sizeof(aP->backup), start, err, errLen))
     return false;
 
+  int tenantMax = runMigrateTenantMax(aP->target);
+  aP->tenantMax[0] = 0;
+  if (tenantMax > 0)
+    snprintf(aP->tenantMax, sizeof(aP->tenantMax), "%d", tenantMax);
+
   if ((strcmp(aP->source, "orion") != 0) && (strcmp(aP->source, "orionld") != 0))
   {
     snprintf(err, errLen, "\"source\" is orion (NGSIv2) or orionld");
@@ -466,7 +474,8 @@ static bool askParse(CorHttpConn* connP, Ask* aP, bool start, char* err, int err
   }
 
   //
-  // The renames: {entityTypes: {old: new}, attributeNames: ..., metadataNames: ...} - the reader checks each new name
+  // The renames: {entityTypes: {old: new}, attributeNames: ..., metadataNames: ..., tenants: ...} - the reader checks each
+  // new name
   //
   aP->renameP = corTreeLookup(oP, "rename");
   if ((aP->renameP != NULL) && (aP->renameP->type == CorNull))
@@ -476,21 +485,24 @@ static bool askParse(CorHttpConn* connP, Ask* aP, bool start, char* err, int err
     bool ok = (aP->renameP->type == CorObject);
     for (CorNode* kP = ok ? aP->renameP->value.head : NULL; ok && (kP != NULL); kP = kP->next)
     {
-      ok = ((strcmp(kP->name, "entityTypes") == 0) || (strcmp(kP->name, "attributeNames") == 0) || (strcmp(kP->name, "metadataNames") == 0)) &&
-           (kP->type == CorObject);
+      ok = ((strcmp(kP->name, "entityTypes") == 0) || (strcmp(kP->name, "attributeNames") == 0) || (strcmp(kP->name, "metadataNames") == 0) ||
+            (strcmp(kP->name, "tenants") == 0)) && (kP->type == CorObject);
       for (CorNode* rP = ok ? kP->value.head : NULL; ok && (rP != NULL); rP = rP->next)
         ok = (rP->type == CorString) && (rP->value.s[0] != 0);
     }
     if (!ok)
     {
-      snprintf(err, errLen, "\"rename\" is {\"entityTypes\": {old: new}, \"attributeNames\": {...}, \"metadataNames\": {...}}");
+      snprintf(err, errLen, "\"rename\" is {\"entityTypes\": {old: new}, \"attributeNames\": {...}, \"metadataNames\": {...}, \"tenants\": {...}}");
       return false;
     }
   }
 
-  if ((strcmp(aP->source, "orionld") == 0) && ((aP->termsP != NULL) || (aP->renameP != NULL) || (aP->context[0] != 0) || aP->vocab))
+  bool namesRenamed = false;                     // Orion-LD's names are NGSI-LD's already - its tenants may need a new name
+  for (CorNode* kP = (aP->renameP != NULL) ? aP->renameP->value.head : NULL; kP != NULL; kP = kP->next)
+    namesRenamed |= (strcmp(kP->name, "tenants") != 0) && (kP->value.head != NULL);
+  if ((strcmp(aP->source, "orionld") == 0) && ((aP->termsP != NULL) || namesRenamed || (aP->context[0] != 0) || aP->vocab))
   {
-    snprintf(err, errLen, "an Orion-LD database holds NGSI-LD already: no @context, terms or renames");
+    snprintf(err, errLen, "an Orion-LD database holds NGSI-LD already: no @context, terms or renames but of tenants");
     return false;
   }
 
@@ -501,8 +513,9 @@ static bool askParse(CorHttpConn* connP, Ask* aP, bool start, char* err, int err
 
 // -----------------------------------------------------------------------------
 //
-// filesWrite - Orion: the @context c3 writes (context.jsonld: the user's, inlined when it is a file, then the terms
-// added) and rename.json. 'ctx'/'ren' get their paths, "" when there is nothing to write. false: why
+// filesWrite - the @context c3 writes (Orion: context.jsonld - the user's, inlined when it is a file, then the terms
+// added) and rename.json (Orion-LD: its tenants only). 'ctx'/'ren' get their paths, "" when there is nothing to write.
+// false: why
 //
 static bool fileWrite(const char* path, const char* text, char* err, int errLen)
 {
@@ -522,8 +535,6 @@ static bool filesWrite(const Ask* aP, const char* dir, char* ctx, int ctxLen, ch
   ctx[0] = ren[0] = 0;
   snprintf(stale, sizeof(stale), "%s/context.jsonld", dir); unlink(stale);    // a scan's before: these answers only
   snprintf(stale, sizeof(stale), "%s/rename.json", dir);    unlink(stale);
-  if (strcmp(aP->source, "orion") != 0)
-    return true;
 
   bool terms = (aP->termsP != NULL) && (aP->termsP->value.head != NULL);
   if ((aP->context[0] != 0) || terms)
@@ -681,12 +692,14 @@ static void readerArgv(const Ask* aP, const char* toolsDir, const char* python, 
     if (aP->relationships[0] != 0) { rP->v[n++] = (char*) "--relationships"; rP->v[n++] = (char*) aP->relationships; }
     rP->v[n++] = (char*) "--idRule"; rP->v[n++] = (char*) aP->idRule;
     if (aP->idRuleAll)             rP->v[n++] = (char*) "--idRuleAll";
-    if (scan)                      rP->v[n++] = (char*) "--scan";
   }
   else
   {
     rP->v[n++] = (char*) "--troe"; rP->v[n++] = (char*) ((aP->troe[0] != 0) ? aP->troe : "none");
+    if (ren[0] != 0)               { rP->v[n++] = (char*) "--rename"; rP->v[n++] = (char*) ren; }   // its tenants
   }
+  if (aP->tenantMax[0] != 0)       { rP->v[n++] = (char*) "--tenantMax"; rP->v[n++] = (char*) aP->tenantMax; }
+  if (scan)                        rP->v[n++] = (char*) "--scan";
 
   rP->v[n++] = (char*) "--out";    rP->v[n++] = (char*) out;
   rP->v[n]   = NULL;
@@ -808,14 +821,11 @@ static void* startThread(void* vP)
   //
   // The files the scan request wrote (context.jsonld, rename.json) - written again by the start request just before
   //
-  if (strcmp(a.source, "orion") == 0)
-  {
-    struct stat st;
-    snprintf(ctx, sizeof(ctx), "%s/context.jsonld", dir);
-    snprintf(ren, sizeof(ren), "%s/rename.json", dir);
-    if (stat(ctx, &st) != 0) ctx[0] = 0;
-    if (stat(ren, &st) != 0) ren[0] = 0;
-  }
+  struct stat st;
+  snprintf(ctx, sizeof(ctx), "%s/context.jsonld", dir);
+  snprintf(ren, sizeof(ren), "%s/rename.json", dir);
+  if (stat(ctx, &st) != 0) ctx[0] = 0;
+  if (stat(ren, &st) != 0) ren[0] = 0;
 
   //
   // The backup, when asked
@@ -937,17 +947,16 @@ static void* scanThread(void* vP)
   char  log[2600];
   Str   s = { NULL, 0, 0 };
 
-  bool orion = (strcmp(sP->ask.source, "orion") == 0);
-  snprintf(out, sizeof(out), "%s/%s", sP->dir, orion ? "scan.json" : "stream.ndjson");
+  snprintf(out, sizeof(out), "%s/scan.json", sP->dir);
   snprintf(log, sizeof(log), "%s/scan.log", sP->dir);
   unlink(out);
   unlink(log);
 
   ReaderArgs r;
-  readerArgv(&sP->ask, sP->tools, sP->python, sP->ctx, sP->ren, out, orion, &r);
+  readerArgv(&sP->ask, sP->tools, sP->python, sP->ctx, sP->ren, out, true, &r);
   int code = exitCode(runToLog(r.v, log, 3600));
 
-  char* report = orion ? fileText(out) : NULL;
+  char* report = fileText(out);
   char* text   = fileText(log);
 
   strAddf(&s, "{\"source\": \"%s\", \"exitCode\": %d", sP->ask.source, code);
@@ -1202,9 +1211,11 @@ void migrateRequest(CorHttpConn* connP, const char* path)
       return;
     }
     int  has = runMigrateHasData(name);
+    int  max = runMigrateTenantMax(name);
     Str  s   = { NULL, 0, 0 };
     strAdd(&s, "{\"name\": "); strAddJson(&s, name);
-    strAddf(&s, ", \"hasData\": %s}", (has == 1) ? "true" : (has == 0) ? "false" : "null");
+    strAddf(&s, ", \"hasData\": %s", (has == 1) ? "true" : (has == 0) ? "false" : "null");
+    if (max > 0) strAddf(&s, ", \"tenantMax\": %d}", max); else strAdd(&s, ", \"tenantMax\": null}");
     respondStr(connP, 200, &s);
   }
   else if (strcmp(path, "/api/run/migrate/log") == 0)

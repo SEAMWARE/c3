@@ -85,6 +85,9 @@ const KINDS = [
 ];
 const RENAMED = ['entityTypes', 'attributeNames', 'metadataNames'];
 
+// A tenant name coraine takes: letters, digits and _ (lowercased), short enough that its database names fit in 63 bytes
+const TENANT = /^[A-Za-z0-9_]+$/;
+
 const ID_RULES = [
   ['{id}', tk('the id as it is')],
   ['urn:ngsi-ld:{type}:{id}', 'urn:ngsi-ld:{type}:{id}'],
@@ -99,7 +102,7 @@ export class Migrate {
     this.shown = false;
     this.a = {
       source: 'orion', mongo: 'mongodb://localhost:27017', db: 'orion', troe: '', target: '', context: '',
-      tenants: null, terms: {}, vocab: false, rename: { entityTypes: {}, attributeNames: {}, metadataNames: {} },
+      tenants: null, terms: {}, vocab: false, rename: { entityTypes: {}, attributeNames: {}, metadataNames: {}, tenants: {} },
       relationships: new Set(), relSeen: new Set(), idRule: '{id}', idRuleAll: false, backup: '',
     };
     this.prefix = '';
@@ -179,6 +182,9 @@ export class Migrate {
     const a = this.a;
     const b = { source: a.source, mongo: a.mongo.trim(), db: a.db.trim() || 'orion', target: a.target };
     if (a.tenants) b.tenants = [...a.tenants];
+    const tenantRen = Object.fromEntries(Object.entries(a.rename.tenants)
+      .filter(([o, v]) => v && v.trim() && (!a.tenants || a.tenants.has(o))).map(([o, v]) => [o, v.trim()]));
+    if (Object.keys(tenantRen).length) b.rename = { tenants: tenantRen };
     if (a.source === 'orionld') {
       if (a.troe.trim()) b.troe = a.troe.trim();
     } else {
@@ -186,7 +192,7 @@ export class Migrate {
       const terms = Object.fromEntries(Object.entries(a.terms).filter(([, v]) => v && v.trim()).map(([k, v]) => [k, v.trim()]));
       if (Object.keys(terms).length) b.terms = terms;
       b.vocab = a.vocab;
-      const rename = {};
+      const rename = b.rename || {};
       for (const k of RENAMED) {
         const r = Object.fromEntries(Object.entries(a.rename[k]).filter(([, v]) => v && v.trim()).map(([o, v]) => [o, v.trim()]));
         if (Object.keys(r).length) rename[k] = r;
@@ -254,8 +260,11 @@ export class Migrate {
     else if (this.whyNot(this.target())) out.push(this.whyNot(this.target()));
     if (!/^mongodb(\+srv)?:\/\/./.test(a.mongo.trim())) out.push(t('the MongoDB URI of the source'));
     if (a.tenants && a.tenants.size === 0) out.push(t('at least one tenant'));
-    if (!this.scan || this.scanned !== JSON.stringify(this.body(false))) out.push(a.source === 'orion' ? t('a scan with these answers') : t('a check with these settings'));
-    else if (this.scan.exitCode !== 0 && a.source === 'orion') out.push(t('a scan that ends well (its log says why not)'));
+    const tr = this.tenantRenames();
+    if (tr.missing) out.push(plural(tr.missing, '{n} new tenant name', '{n} new tenant names'));
+    if (tr.twice.length) out.push(t('tenant names of their own: {list}', { list: tr.twice.join(', ') }));
+    if (!this.scan || this.scanned !== JSON.stringify(this.body(false))) out.push(t('a scan with these answers'));
+    else if (this.scan.exitCode !== 0) out.push(t('a scan that ends well (its log says why not)'));
     if (a.source === 'orion' && this.scan && this.scan.scan) {
       const m = this.merged();
       let rename = 0, long = 0;
@@ -319,12 +328,14 @@ export class Migrate {
   async targetChosen(name) {
     this.a.target = name;
     this.hasData = undefined;
+    this.tenantMaxV = null;
     this.a.backup = '';
     this.render();
     if (!name) return;
     try {
       const r = await api.runMigrateTarget(name);
       this.hasData = r.hasData;
+      this.tenantMaxV = r.tenantMax;
       if (r.hasData === false) this.a.backup = 'empty';
     } catch { this.hasData = null; }
     this.render();
@@ -402,12 +413,12 @@ export class Migrate {
     }
 
     const go = el('div', 'row mg-row');
-    const scanBtn = button(this.scanning ? t('Reading the source ...') : a.source === 'orion' ? (this.scan ? t('Scan again with these answers') : t('Scan')) : t('Check - an export, nothing imported'), 'primary', () => this.doScan());
+    const scanBtn = button(this.scanning ? t('Reading the source ...') : this.scan ? t('Scan again with these answers') : t('Scan'), 'primary', () => this.doScan());
     scanBtn.disabled = this.scanning || !a.target || !a.mongo.trim();
     go.append(scanBtn);
     root.append(go);
 
-    if (this.scan) root.append(a.source === 'orion' ? this.renderScan() : this.renderCheck());
+    if (this.scan) root.append(this.renderScan());
 
     root.append(el('div', '', ''));
     root.lastChild.id = 'mg-start';
@@ -417,17 +428,71 @@ export class Migrate {
   }
 
   //
-  // renderCheck - Orion-LD's check: what the export said
+  // tenantMax - the longest tenant name the target takes (GET /api/run/migrate/target: 63 - 18 - its database prefix)
   //
-  renderCheck() {
-    const c = card(t('Check'));
-    c.append(note(this.scan.exitCode === 0 ? t('The export wrote everything.') : t('The export left something out (exit code {n}) - the log names it.', { n: this.scan.exitCode }), this.scan.exitCode === 0 ? '' : 'warn'));
-    c.append(el('pre', 'mg-log mono', this.scan.log || ''));
-    return c;
+  tenantMax() {
+    return this.tenantMaxV || 42;
+  }
+
+  tenantWhy(name, ts) {
+    if (!name) return '';
+    if (!TENANT.test(name)) return t('letters, digits and _ only');
+    if (name.length > this.tenantMax()) return t('at most {n} characters into this broker', { n: this.tenantMax() });
+    if (ts && ts.tenantName && ts.tenantName.valid === false) return t('not a tenant name coraine takes');
+    return '';
   }
 
   //
-  // renderScan - Orion's scan: the tenants, then each question
+  // tenantRenames - the chosen tenants: how many still need a new name, and the names two of them would share
+  //
+  tenantRenames() {
+    const a = this.a;
+    const out = { missing: 0, twice: [] };
+    const s = this.scan && this.scan.scan;
+    if (!s || !s.tenants) return out;
+    const seen = new Map();
+    for (const [tenant, ts] of Object.entries(s.tenants)) {
+      if (a.tenants && !a.tenants.has(tenant || 'default')) continue;
+      let name = tenant;
+      if (this.tenantWhy(tenant, ts)) {
+        name = (a.rename.tenants[tenant] || '').trim();
+        if (!name || this.tenantWhy(name)) { out.missing++; continue; }
+      }
+      const low = name.toLowerCase();
+      if (seen.has(low) && !out.twice.includes(low)) out.twice.push(low);
+      seen.set(low, tenant);
+    }
+    return out;
+  }
+
+  //
+  // tenantTable - a new name for each tenant coraine does not take
+  //
+  tenantTable(c, s) {
+    const a = this.a;
+    const bad = Object.entries(s.tenants || {}).filter(([tenant, ts]) => this.tenantWhy(tenant, ts));
+    if (!bad.length) return;
+    c.append(note(this.a.source === 'orion'
+      ? t('A tenant name is letters, digits and _ - its database names are made from it. These need a new one; NGSIv2 clients then use the new name as Fiware-Service.')
+      : t('A tenant name is letters, digits and _ - its database names are made from it. These need a new one; clients then use the new name as NGSILD-Tenant.'), 'warn'));
+    const tb = el('div', 'mg-table');
+    for (const [tenant, ts] of bad) {
+      const i = input(a.rename.tenants[tenant] || '', t('a new name'), (val, inp) => {
+        a.rename.tenants[tenant] = val;
+        const why = val.trim() ? this.tenantWhy(val.trim()) : '';
+        inp.classList.toggle('bad', !!why);
+        inp.title = why;
+        this.changed();
+      }, 'mono');
+      const v = (a.rename.tenants[tenant] || '').trim();
+      if (v && this.tenantWhy(v)) { i.classList.add('bad'); i.title = this.tenantWhy(v); }
+      tb.append(el('span', 'cp-note', t('tenant')), el('span', 'mono', tenant), el('span', 'cp-note', this.tenantWhy(tenant, ts)), i);
+    }
+    c.append(tb);
+  }
+
+  //
+  // renderScan - the scan: the tenants, then (Orion) each question
   //
   renderScan() {
     const a = this.a;
@@ -442,9 +507,11 @@ export class Migrate {
     const m = this.merged();
 
     //
-    // Tenants: each Orion service becomes the coraine tenant of its name
+    // Tenants: each Orion service (Orion-LD tenant) becomes the coraine tenant of its name
     //
-    const tc = card(t('Tenants'), t('Each Orion service is a coraine tenant of the same name: NGSIv2 clients reach it with Fiware-Service, NGSI-LD clients with NGSILD-Tenant'));
+    const tc = card(t('Tenants'), a.source === 'orion'
+      ? t('Each Orion service is a coraine tenant of the same name: NGSIv2 clients reach it with Fiware-Service, NGSI-LD clients with NGSILD-Tenant')
+      : t('Each Orion-LD tenant is a coraine tenant of the same name'));
     const checks = el('div', 'rn-checks');
     for (const [tenant, ts] of Object.entries(s.tenants || {})) {
       const key = tenant || 'default';
@@ -454,9 +521,15 @@ export class Migrate {
       }));
     }
     tc.append(checks);
+    this.tenantTable(tc, s);
     const paths = Object.keys(m.paths).filter((p) => p !== '/');
     tc.append(note(plural(m.entities, '{n} entity', '{n} entities') + (paths.length ? ' - ' + t('service paths become scopes: {list}', { list: paths.join(', ') }) : '')));
     wrap.append(tc);
+    if (a.source === 'orionld') {
+      tc.append(note(this.scan.exitCode === 0 ? t('The scan read everything.') : t('The scan left something out (exit code {n}) - the log names it.', { n: this.scan.exitCode }), this.scan.exitCode === 0 ? '' : 'warn'),
+        el('pre', 'mg-log mono', this.scan.log || ''));
+      return wrap;
+    }
 
     //
     // Names NGSI-LD does not allow: a new name each

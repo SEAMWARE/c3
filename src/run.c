@@ -9892,6 +9892,25 @@ static int dataFileCount(const char* path, const struct stat* sbP, int flag, str
   return 0;
 }
 
+//
+// runMigrateTenantMax - the longest tenant name the broker takes: 63 - 18 - its database prefix (--dbName for a mongoc
+// store, coraine's 'cor' else - corDB has none); -1: no such broker
+//
+int runMigrateTenantMax(const char* name)
+{
+  Def     d;
+  Broker* bP;
+  char    db[96];
+
+  if (migrateDef(name, &d, &bP) == false)
+    return -1;
+  if (strcmp(d.store, "mongoc") != 0)
+    return 63 - 18 - 3;
+
+  dbNameOf(d.name, "", db, sizeof(db));
+  return 63 - 18 - (int) strlen(db);
+}
+
 int runMigrateHasData(const char* name)
 {
   Def     d;
