@@ -19,7 +19,7 @@ S=${C3_TEST_PORT_D:-7914}
 DIR=$(mktemp -d)
 pids=()
 
-finish() { for p in "${pids[@]}"; do kill "$p" 2>/dev/null; done; wait 2>/dev/null; rm -rf "$DIR"; }
+finish() { for p in ${pids[@]+"${pids[@]}"}; do kill "$p" 2>/dev/null; done; wait 2>/dev/null; rm -rf "$DIR"; }
 trap finish EXIT
 
 mkdir -p "$DIR/stub/ngsi-ld/v1"

@@ -358,9 +358,13 @@ broker c³ keeps, with coraine's readers and <code>coraine-import</code>
   started from a command line. Until the import is done it does not start.</li>
   <li><b>Names</b> - a @context of your own, a URL or a file (a file is inlined).</li>
   <li><b>Scan</b> - the reader reads the source and says, per tenant, what the migration needs answered. Each Orion
-  service database <code>&lt;db&gt;-&lt;service&gt;</code> becomes the coraine tenant of that name; the tenants
-  ticked are migrated. <b>Scan again with these answers</b> after each change.
+  service database <code>&lt;db&gt;-&lt;service&gt;</code> (Orion-LD tenant) becomes the coraine tenant of that name;
+  the tenants ticked are migrated. <b>Scan again with these answers</b> after each change.
   <ul>
+    <li><b>Tenants</b> - a new name for each tenant coraine does not take: a tenant name is letters, digits and
+    <code>_</code> (lowercased), at most 63 - 18 - the length of the target's database prefix - 42 for a corDB target,
+    <code>45 - len(c3_&lt;name&gt;)</code> for a mongoc one (<code>--dbName c3_&lt;name&gt;</code>). NGSIv2 clients
+    then use the new name as <code>Fiware-Service</code>. For Orion-LD this is the only question.</li>
     <li><b>Names NGSI-LD does not allow</b> - a new name for each (an entity type, attribute or metadata name).</li>
     <li><b>Names without a long name</b> - an IRI for each; <b>Fill the empty ones</b> with a prefix. Or @vocab:
     every name without one expanded with a single base IRI (not recommended - the choice is the owner's).</li>

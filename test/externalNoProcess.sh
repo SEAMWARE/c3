@@ -27,7 +27,7 @@ else
   echo "externalNoProcess: no valgrind on this machine - the uninitialised free is not looked for, only the answer - noted"
 fi
 
-XDG_DATA_HOME="$DIR/data" "${VG[@]}" "$C3" --port "$P" --no-browser --config "$DIR/c3.json" > "$DIR/c3.log" 2>&1 &
+XDG_DATA_HOME="$DIR/data" ${VG[@]+"${VG[@]}"} "$C3" --port "$P" --no-browser --config "$DIR/c3.json" > "$DIR/c3.log" 2>&1 &
 pid=$!
 for _ in $(seq 1 200); do curl -s -o /dev/null "http://127.0.0.1:$P/" && break; sleep 0.1; done
 
