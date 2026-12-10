@@ -343,6 +343,7 @@ void externalProcess(CorHttpConn* connP)
 #ifdef __linux__
   int    pid = portPid(port);
   Launch l;
+  memset(&l, 0, sizeof(l));                      // nothing on the port: launchRead (which clears it) is not called, and l is freed below
   if ((pid > 0) && launchRead(pid, &l) && coraineIs(l.exe))
   {
     char at[32];
