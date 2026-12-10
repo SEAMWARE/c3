@@ -188,6 +188,10 @@ export const runOpcuaDiscover   = (def) => call('POST', '/api/run/opcua/discover
 export const runAasDiscover     = (def) => call('POST', '/api/run/aas/discover', def);       // the AAS server's shells, submodels and models (a few seconds)
 export const runOpcuaFiles      = () => call('GET', '/api/run/opcua/files');                // the OPC UA configuration written, and its mapping
 export const runOpcuaFilesWrite = (mapping) => call('POST', '/api/run/opcua/files', mapping); // the OPC UA configuration from a mapping
+export const runMigrate        = () => call('GET', '/api/run/migrate');                    // the readers here, the migration that runs or ran
+export const runMigrateTarget  = (name) => call('GET', '/api/run/migrate/target?name=' + encodeURIComponent(name));   // {hasData}
+export const runMigrateScan    = (ask) => call('POST', '/api/run/migrate/scan', ask);      // Orion: the scan; Orion-LD: a check (an export)
+export const runMigrateStart   = (ask) => call('POST', '/api/run/migrate/start', ask);     // the migration - 202
 
 //
 // The Dashboard: WireCloud in containers of c3's (run.c, "The Dashboard")

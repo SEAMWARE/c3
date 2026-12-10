@@ -121,6 +121,9 @@ program on the port is an error.</p>
   <code>curl</code>, <code>wrk</code>, <code>python3</code></td></tr>
   <tr><td>Operate</td><td>an installed <code>coraine</code> or a build of Compile's for a native broker; Docker or Podman
   for a broker in a container and for the services</td></tr>
+  <tr><td>Operate's Migrate</td><td>coraine's readers (<code>tools/migrate</code>), <code>python3</code> with
+  <code>pymongo</code> (<code>psycopg</code> for an Orion-LD TRoE), and <code>coraine-import</code> - in coraine's
+  package and image (<a href="#docs/c3" data-scroll="migrate">Migrate</a>)</td></tr>
   <tr><td>Dashboard</td><td>Docker or Podman, and WireCloud 2's image <code>wirecloud-fastapi:latest</code> built from
   its source (see <a href="#dashboard-image">below</a>)</td></tr>
   <tr><td>AI Assist</td><td>Claude Code (<code>claude</code>, logged in) and corMcp in <code>$PATH</code>, and
@@ -236,6 +239,7 @@ which; coraine up to 0.8.0). <b>Current-state
   that scrolls: its state, what it is, its status and ports; the 10 newest, <b>Show all</b> for the rest. <b>Start</b> / <b>Stop</b> (one button; a c³ broker's
   container starts and stops as that broker; a service a running c³ broker uses is stopped with that broker) and
   <b>Log</b>, while it runs: the container's last 500 lines, kept current.</li>
+  <li><b>Data</b> - <b>To coraine from Orion-LD / Orion (NGSIv2)</b>: <a href="#docs/c3" data-scroll="migrate">Migrate</a>.</li>
   <li><b>A broker's card</b> - its state, what it runs from, where its data is, its health; <b>Stop</b>,
   <b>Explore</b>, <b>Options</b> (its options in the form, where its OPC UA server is browsed); the services it uses,
   each one's <b>Log</b> opening that service's card; Configuration and build, Metrics, Log and trace levels; its log -
@@ -343,6 +347,63 @@ brokers keep running, and the next c³ attaches to them (by pid and the process'
 </ul>
 
 <!-- ======================================================================= -->
+<h3 id="migrate">Migrate - from Orion-LD or Orion (NGSIv2)</h3>
+<p>Operate's <b>Data</b>, <b>To coraine from Orion-LD / Orion (NGSIv2)</b>: another broker's MongoDB moved into a
+broker c³ keeps, with coraine's readers and <code>coraine-import</code>
+(<a href="#docs/migration">Migrating a database to coraine</a>). The source is only read.</p>
+<ul>
+  <li><b>From</b> - Orion (NGSIv2) or Orion-LD, its MongoDB (<code>mongodb://</code> or <code>mongodb+srv://</code>),
+  the database prefix (default <code>orion</code>) and, for Orion-LD, its TRoE (a PostgreSQL connection, or none).</li>
+  <li><b>Into</b> - a broker of c³'s, stopped while the migration writes (<b>Stop it</b>); not one in RAM only, not one
+  started from a command line. Until the import is done it does not start.</li>
+  <li><b>Names</b> - a @context of your own, a URL or a file (a file is inlined).</li>
+  <li><b>Scan</b> - the reader reads the source and says, per tenant, what the migration needs answered. Each Orion
+  service database <code>&lt;db&gt;-&lt;service&gt;</code> becomes the coraine tenant of that name; the tenants
+  ticked are migrated. <b>Scan again with these answers</b> after each change.
+  <ul>
+    <li><b>Names NGSI-LD does not allow</b> - a new name for each (an entity type, attribute or metadata name).</li>
+    <li><b>Names without a long name</b> - an IRI for each; <b>Fill the empty ones</b> with a prefix. Or @vocab:
+    every name without one expanded with a single base IRI (not recommended - the choice is the owner's).</li>
+    <li><b>Relationships</b> - which <code>ref*</code> attributes become a <code>Relationship</code>; ticked when
+    every value names an entity.</li>
+    <li><b>Ids</b> - NGSI-LD ids are URIs: a rule (<code>{id}</code>, <code>{type}</code>, <code>{scope}</code> - the
+    ServicePath) for the ids that are not, or for all. A rule that makes two entities one is refused: the collisions
+    are listed.</li>
+    <li><b>Not migrated</b> - subscriptions (those with <code>mq</code> named) and registrations; entities the reader
+    could not read.</li>
+  </ul></li>
+  <li><b>Backup</b> - the target's data before the import: <i>I have one</i>, or <b>Back it up now</b>; a target that
+  holds nothing needs none. The backup goes to <code>~/.local/share/c3/run/&lt;name&gt;/backups/&lt;date-time&gt;/</code>.</li>
+  <li><b>Migrate</b> - the backup, the export (the reader writes <code>stream.ndjson</code>), the import into the
+  target's stores, and, from Orion, the target's settings: the @context written as its default user @context
+  (<code>--defaultUserContext</code>) and the NGSIv2 API (<code>--apiPlugins ngsiv2</code>), so NGSIv2 clients keep
+  their short names. Each step and its log on the page; <b>Start &lt;name&gt;</b> when it is done. An import never
+  overwrites: what the target already holds is refused, and said.</li>
+</ul>
+<p>The files of a migration are in <code>~/.local/share/c3/run/&lt;name&gt;/migrate/</code>: <code>context.jsonld</code>,
+<code>rename.json</code>, <code>scan.json</code>, <code>stream.ndjson</code> and <code>migrate.log</code>, every command
+in it (a password as <code>***</code>). The readers are found in <code>$C3_MIGRATE_DIR</code>,
+<code>/opt/seamware/tools/migrate</code> or a coraine clone's <code>tools/migrate</code>; they need
+<code>python3</code> with <code>pymongo</code> (and <code>psycopg</code> for an Orion-LD TRoE).</p>
+<p><b>Restoring a backup</b>, by hand - each store's own way:</p>
+<ul>
+  <li><b>corDB</b> (<code>corDB/</code> in the backup), the broker stopped: its data directory emptied and
+  <code>corDB/</code>'s content copied in (<code>cp -a &lt;backup&gt;/corDB/. &lt;data directory&gt;/</code>); in a
+  container, the volume's content replaced the same way.</li>
+  <li><b>mongoc</b> (<code>&lt;database&gt;.archive.gz</code>, one a database, history included when it is mongoc), the
+  broker running - its MongoDB is up while it does: <code>docker cp &lt;file&gt; c3-mongoc-timescale-mongo:/tmp/r.gz</code>,
+  <code>docker exec c3-mongoc-timescale-mongo mongorestore --drop --gzip --archive=/tmp/r.gz</code>, then
+  <b>Restart</b>.</li>
+  <li><b>timescale</b> (<code>&lt;database&gt;.pgdump</code>, one a database), the broker stopped - nothing may be
+  connected, and TimescaleDB restores only into an empty database. Its PostgreSQL started on its volume:
+  <code>docker run -d --rm --name c3-restore-pg -v c3-mongoc-timescale-timescale:/home/postgres/pgdata -e
+  POSTGRES_HOST_AUTH_METHOD=trust timescale/timescaledb-ha:pg16</code>; the file copied in (<code>docker cp</code>);
+  there, as <code>-U postgres</code>: <code>DROP DATABASE &lt;db&gt;</code>, <code>CREATE DATABASE &lt;db&gt;</code>, in it
+  <code>SELECT timescaledb_pre_restore()</code>, <code>pg_restore -d &lt;db&gt; &lt;file&gt;</code>,
+  <code>SELECT timescaledb_post_restore()</code>; then <code>docker stop c3-restore-pg</code> and the broker
+  started.</li>
+</ul>
+
 <h3 id="dds-mapper">The DDS mapper</h3>
 <p>Operate's page, given to the mapping of a DDS domain to NGSI-LD: each topic, service or action mapped is one
 attribute of an entity. Mapping once is the usual case: what was written is read back when c³ opens, and the mapper

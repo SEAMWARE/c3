@@ -317,3 +317,22 @@
 .rn-optname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9rem; }
 .rn-opt .cp-input, .rn-opt .rn-select { width: 100%; min-width: 0; }
 .rn-opt.c3 { opacity: 0.6; }
+
+/* Migrate (migrate.js): another broker's database into a broker kept */
+#rn-view-migrate .mg-card { margin-top: 12px; }
+#rn-view-migrate .mg-card > h2 { margin-bottom: 8px; }
+.mg-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 6px 0; }
+.mg-label { min-width: 9em; color: var(--muted); }
+.mg-wide { flex: 1 1 320px; min-width: 0; }
+.mg-seg { display: inline-flex; margin-bottom: 8px; }
+.mg-table { display: grid; grid-template-columns: max-content max-content max-content minmax(0, 1fr); gap: 6px 14px; align-items: center; margin: 6px 0; }
+.mg-table.mg-3 { grid-template-columns: max-content max-content minmax(0, 1fr); }
+.mg-table .cp-input { min-width: 0; }
+.cp-input.bad { border-color: var(--warn); }
+.mg-steps { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.mg-step { padding: 2px 10px; border: 1px solid var(--line, #333); border-radius: 12px; color: var(--faint); }
+.mg-step.done { color: var(--muted); }
+.mg-step.now { color: var(--text, inherit); border-color: var(--accent-2); }
+.mg-step.failed { color: var(--warn); border-color: var(--warn); }
+.mg-log { max-height: 320px; overflow: auto; white-space: pre-wrap; word-break: break-all; font-size: 0.85rem; margin: 8px 0 0; padding: 8px; background: rgba(0, 0, 0, 0.25); border-radius: 6px; }
+@media (max-width: 640px) { .mg-table { grid-template-columns: 1fr; } .mg-label { min-width: 0; } }
