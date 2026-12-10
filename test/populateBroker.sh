@@ -22,7 +22,7 @@ N=${C3_TEST_BROKER_PLAIN:-1047}
 DIR=$(mktemp -d)
 pids=()
 
-finish() { for p in "${pids[@]}"; do kill "$p" 2>/dev/null; done; wait 2>/dev/null; rm -rf "$DIR"; }
+finish() { for p in ${pids[@]+"${pids[@]}"}; do kill "$p" 2>/dev/null; done; wait 2>/dev/null; rm -rf "$DIR"; }
 trap finish EXIT
 
 up() {   # <name> <url> - wait until it answers
