@@ -223,6 +223,7 @@ typedef struct Def
   int   healthPort;                              // 0: none
   bool  ws;                                      // --transports ws
   bool  admin;                                   // --apiPlugins admin
+  bool  ngsiv2;                                  // --apiPlugins ngsiv2: the NGSIv2 API, on the same entities (an Orion migration's)
   bool  distributed;                             // --distributed: forwards to the Context Sources registered
   char  bridges[128];                            // comma-separated
   char  bridgeConfig[1024];                      // a file; "": the one c3 writes for mqtt and ckan
@@ -307,7 +308,8 @@ typedef struct Broker
   bool       killed;                             // the grace period ran out: SIGKILL
   int        exitStatus;                         // -1: not known
   int        termSignal;
-  bool       busy;                               // a start or a stop runs
+  bool       busy;                               // a start or a stop runs - or a migration (migrating)
+  bool       migrating;                          // a migration writes into its stores (migrate.c, runMigrateClaim)
   char       ready[16];                          // ready, not ready, answers, no answer; "": not asked yet
   char*      report;                             // the health port's report, or /version (JSON)
   time_t     reportAt;
@@ -1858,6 +1860,7 @@ static bool defParse(CorNode* oP, Def* dP, char* err, int errLen)
       !memberString(oP, "lastStarted",  dP->lastStarted,  sizeof(dP->lastStarted),  err, errLen) ||
       !memberBool(oP,   "dbDir",        &dP->dbDir,       err, errLen) ||
       !memberBool(oP,   "admin",        &dP->admin,       err, errLen) ||
+      !memberBool(oP,   "ngsiv2",       &dP->ngsiv2,      err, errLen) ||
       !memberBool(oP,   "distributed",  &dP->distributed, err, errLen) ||
       !memberBool(oP,   "verbose",      &dP->verbose,     err, errLen) ||
       !memberInt(oP,    "port",         &dP->port,        1, 65535, err, errLen) ||
@@ -2009,7 +2012,7 @@ static bool defParse(CorNode* oP, Def* dP, char* err, int errLen)
     dP->bridges[0] = dP->ckan[0] = dP->bridgeConfig[0] = dP->userContext[0] = 0;
     dP->opcua.url[0] = dP->aas.url[0] = 0;
     dP->dds.topics[0] = dP->dds.services[0] = dP->dds.actions[0] = 0;
-    dP->ws = dP->admin = dP->distributed = dP->verbose = false;
+    dP->ws = dP->admin = dP->ngsiv2 = dP->distributed = dP->verbose = false;
     dP->options[0] = dP->args[0] = 0;
 
     //
@@ -2020,6 +2023,7 @@ static bool defParse(CorNode* oP, Def* dP, char* err, int errLen)
     for (int ix = 0; ix + 1 < n; ix++)
     {
       if (((strcmp(a[ix], "--apiPlugins") == 0) || (strcmp(a[ix], "-api") == 0)) && (strstr(a[ix + 1], "admin") != NULL))           dP->admin = true;
+      if (((strcmp(a[ix], "--apiPlugins") == 0) || (strcmp(a[ix], "-api") == 0)) && (strstr(a[ix + 1], "ngsiv2") != NULL))          dP->ngsiv2 = true;
       if (((strcmp(a[ix], "--transports") == 0) || (strcmp(a[ix], "-transports") == 0)) && (strstr(a[ix + 1], "ws") != NULL))      dP->ws    = true;
     }
     for (int ix = 0; ix < n; ix++)
@@ -2028,6 +2032,7 @@ static bool defParse(CorNode* oP, Def* dP, char* err, int errLen)
     for (int ix = 0; ix < n; ix++)
     {
       if ((strncmp(a[ix], "CORAINE_APIPLUGINS=", 19) == 0) && (strstr(a[ix], "admin") != NULL))  dP->admin = true;
+      if ((strncmp(a[ix], "CORAINE_APIPLUGINS=", 19) == 0) && (strstr(a[ix], "ngsiv2") != NULL)) dP->ngsiv2 = true;
       if ((strncmp(a[ix], "CORAINE_TRANSPORTS=", 19) == 0) && (strstr(a[ix], "ws") != NULL))     dP->ws    = true;
       free(a[ix]);
     }
@@ -2404,7 +2409,7 @@ static void defRender(const Def* dP, Str* sP)
     strAdd(sP, ", \"actions\": ");     rowsJson(sP, dP->dds.actions,  ddsActionNames,  5, false);
     strAdd(sP, "}");
   }
-  strAddf(sP, ", \"admin\": %s, \"distributed\": %s, \"verbose\": %s", dP->admin ? "true" : "false", dP->distributed ? "true" : "false", dP->verbose ? "true" : "false");
+  strAddf(sP, ", \"admin\": %s, \"ngsiv2\": %s, \"distributed\": %s, \"verbose\": %s", dP->admin ? "true" : "false", dP->ngsiv2 ? "true" : "false", dP->distributed ? "true" : "false", dP->verbose ? "true" : "false");
   strAdd(sP, ", \"options\": ");      strAddJson(sP, dP->options);
   strAdd(sP, ", \"args\": ");         strAddJson(sP, dP->args);
   if (strcmp(dP->from, "command") == 0)
@@ -2534,6 +2539,56 @@ static void ddsContextPath(const char* name, char* out, int outLen)  { snprintf(
 static bool bridgesConfigOwn(const Def* dP)
 {
   return (hasBridge(dP, "mqtt") || hasBridge(dP, "dds") || (dP->ckan[0] != 0) || (dP->opcua.url[0] != 0) || (dP->aas.url[0] != 0)) && (dP->bridgeConfig[0] == 0);
+}
+
+
+
+// -----------------------------------------------------------------------------
+//
+// storeArgs - the store's and the history's options: the broker's and coraine-import's (the same names). 'ports' the
+// services' host ports; 'byName': a container on the network c3 reaches them by name; 'container': corDB's --dbDir is
+// the volume's /data
+//
+static void storeArgs(const Def* dP, const int* ports, bool byName, bool container, Argv* aP)
+{
+  argAdd(aP, "--database");    argAdd(aP, dP->store);
+  if (dP->dbDir)
+  {
+    char data[2400];
+    brokerDataPath(dP, data, sizeof(data));
+    argAdd(aP, "--dbDir");     argAdd(aP, container ? "/data" : data);
+  }
+
+  char svc[96];
+  char db[96];
+
+  if (strcmp(dP->store, "mongoc") == 0)
+  {
+    svcName(dP->set, KIND_MONGO, svc, sizeof(svc));
+    dbNameOf(dP->name, "", db, sizeof(db));
+    argAdd(aP, "--dbHost");    argAdd(aP, byName ? svc : "127.0.0.1");
+    argAdd(aP, "--dbPort");    argAddf(aP, "%d", byName ? kinds[KIND_MONGO].port : ports[KIND_MONGO]);
+    argAdd(aP, "--dbName");    argAdd(aP, db);
+  }
+
+  argAdd(aP, "--troe");        argAdd(aP, dP->history);
+  if (strcmp(dP->history, "timescale") == 0)
+  {
+    svcName(dP->set, KIND_TIMESCALE, svc, sizeof(svc));
+    dbNameOf(dP->name, "_h", db, sizeof(db));
+    argAdd(aP, "--troeHost");  argAdd(aP, byName ? svc : "127.0.0.1");
+    argAdd(aP, "--troePort");  argAddf(aP, "%d", byName ? kinds[KIND_TIMESCALE].port : ports[KIND_TIMESCALE]);
+    argAdd(aP, "--troeUser");  argAdd(aP, "postgres");
+    argAdd(aP, "--troeName");  argAdd(aP, db);
+  }
+  else if (strcmp(dP->history, "mongoc") == 0)    // the same MongoDB as a mongoc store's, in databases of its own (c3_<name>_h-<tenant>)
+  {
+    svcName(dP->set, KIND_MONGO, svc, sizeof(svc));
+    dbNameOf(dP->name, "_h", db, sizeof(db));
+    argAdd(aP, "--troeHost");  argAdd(aP, byName ? svc : "127.0.0.1");
+    argAdd(aP, "--troePort");  argAddf(aP, "%d", byName ? kinds[KIND_MONGO].port : ports[KIND_MONGO]);
+    argAdd(aP, "--troeName");  argAdd(aP, db);
+  }
 }
 
 
@@ -2828,48 +2883,11 @@ static bool argvMake(const Def* dP, const int* ports, bool discovery, Argv* aP, 
     argAdd(aP, "--healthPort"); argAddf(aP, "%d", dP->healthPort);
   }
 
-  argAdd(aP, "--database");    argAdd(aP, dP->store);
-  if (dP->dbDir)
-  {
-    char data[2400];
-    brokerDataPath(dP, data, sizeof(data));
-    argAdd(aP, "--dbDir");     argAdd(aP, container ? "/data" : data);
-  }
+  storeArgs(dP, ports, byName, container, aP);
 
-  char svc[96];
-  char db[96];
-
-  if (strcmp(dP->store, "mongoc") == 0)
+  if (dP->admin || dP->ngsiv2)
   {
-    svcName(dP->set, KIND_MONGO, svc, sizeof(svc));
-    dbNameOf(dP->name, "", db, sizeof(db));
-    argAdd(aP, "--dbHost");    argAdd(aP, byName ? svc : "127.0.0.1");
-    argAdd(aP, "--dbPort");    argAddf(aP, "%d", byName ? kinds[KIND_MONGO].port : ports[KIND_MONGO]);
-    argAdd(aP, "--dbName");    argAdd(aP, db);
-  }
-
-  argAdd(aP, "--troe");        argAdd(aP, dP->history);
-  if (strcmp(dP->history, "timescale") == 0)
-  {
-    svcName(dP->set, KIND_TIMESCALE, svc, sizeof(svc));
-    dbNameOf(dP->name, "_h", db, sizeof(db));
-    argAdd(aP, "--troeHost");  argAdd(aP, byName ? svc : "127.0.0.1");
-    argAdd(aP, "--troePort");  argAddf(aP, "%d", byName ? kinds[KIND_TIMESCALE].port : ports[KIND_TIMESCALE]);
-    argAdd(aP, "--troeUser");  argAdd(aP, "postgres");
-    argAdd(aP, "--troeName");  argAdd(aP, db);
-  }
-  else if (strcmp(dP->history, "mongoc") == 0)    // the same MongoDB as a mongoc store's, in databases of its own (c3_<name>_h-<tenant>)
-  {
-    svcName(dP->set, KIND_MONGO, svc, sizeof(svc));
-    dbNameOf(dP->name, "_h", db, sizeof(db));
-    argAdd(aP, "--troeHost");  argAdd(aP, byName ? svc : "127.0.0.1");
-    argAdd(aP, "--troePort");  argAddf(aP, "%d", byName ? kinds[KIND_MONGO].port : ports[KIND_MONGO]);
-    argAdd(aP, "--troeName");  argAdd(aP, db);
-  }
-
-  if (dP->admin)
-  {
-    argAdd(aP, "--apiPlugins"); argAdd(aP, "admin");
+    argAdd(aP, "--apiPlugins"); argAdd(aP, (dP->admin && dP->ngsiv2) ? "admin,ngsiv2" : dP->admin ? "admin" : "ngsiv2");
   }
   if (dP->distributed)
     argAdd(aP, "--distributed");
@@ -5374,7 +5392,7 @@ static void brokerRender(Broker* bP, Str* sP)
   strAdd(sP, ", \"def\": ");    defRender(dP, sP);
   strAdd(sP, ", \"state\": ");  strAddJson(sP, bP->state);
   strAdd(sP, ", \"why\": ");    strAddJson(sP, (bP->why[0] != 0) ? bP->why : NULL);
-  strAddf(sP, ", \"busy\": %s", bP->busy ? "true" : "false");
+  strAddf(sP, ", \"busy\": %s, \"migrating\": %s", bP->busy ? "true" : "false", bP->migrating ? "true" : "false");
   if (bP->pid > 0) strAddf(sP, ", \"pid\": %d, \"attached\": %s", (int) bP->pid, bP->child ? "false" : "true");
   else             strAdd(sP, ", \"pid\": null, \"attached\": false");
   strAdd(sP, ", \"container\": ");
@@ -5841,6 +5859,7 @@ static bool sourceCheck(const Def* dP, char* err, int errLen)
     { true,        "troe",       dP->history, "the history"              },
     { dP->ws,      "transports", "ws",        "the WebSocket transport"  },
     { dP->admin,   "api",        "admin",     "the admin API"            },
+    { dP->ngsiv2,  "api",        "ngsiv2",    "the NGSIv2 API"           },
     { dP->ckan[0] != 0, "bridges", "ckan",    "the CKAN datasets' bridge" },
   };
 
@@ -6043,7 +6062,10 @@ static void brokerStart(CorHttpConn* connP, const Def* dP)
 
   if ((bP != NULL) && (bP->busy || (strcmp(bP->state, "running") == 0) || (strcmp(bP->state, "starting") == 0) || (strcmp(bP->state, "stopping") == 0)))
   {
-    snprintf(err, sizeof(err), "'%s' is %s - stop it first", dP->name, bP->state);
+    if (bP->migrating)
+      snprintf(err, sizeof(err), "a migration writes into '%s' - it starts when the import is done", dP->name);
+    else
+      snprintf(err, sizeof(err), "'%s' is %s - stop it first", dP->name, bP->state);
     pthread_mutex_unlock(&rMutex);
     serveError(connP, 409, "It runs", err);
     return;
@@ -9509,6 +9531,11 @@ void runRequest(CorHttpConn* connP, const char* path)
     if (get) externalLog(connP); else serveError(connP, 405, "Method not allowed", path);
     return;
   }
+  if ((strcmp(path, "/api/run/migrate") == 0) || (strncmp(path, "/api/run/migrate/", 17) == 0))
+  {
+    migrateRequest(connP, path);
+    return;
+  }
   if (strcmp(path, "/api/run/sources") == 0)
   {
     if (get) runSources(connP); else serveError(connP, 405, "Method not allowed", path);
@@ -9729,6 +9756,575 @@ void runRequest(CorHttpConn* connP, const char* path)
   }
 
   serveError(connP, 404, "Not found", path);
+}
+
+
+
+// -----------------------------------------------------------------------------
+//
+// Migration's target (migrate.c) - a broker kept, written into by coraine-import while it does not run: held against a
+// start meanwhile (busy, migrating), its stores' services up as a start brings them, backed up first when asked, its
+// default user @context (and the NGSIv2 API) set after an Orion migration
+//
+// runMigrateClaim - the broker 'name' held for a migration ('claim'), or let go (its services that nothing else uses
+// stopped, as after a broker's stop). false: why it cannot be a target
+//
+bool runMigrateClaim(const char* name, bool claim, char* err, int errLen)
+{
+  pthread_mutex_lock(&rMutex);
+  Broker* bP = brokerFind(name);
+
+  if (bP == NULL)
+  {
+    pthread_mutex_unlock(&rMutex);
+    snprintf(err, errLen, "no broker '%s' is kept here", name);
+    return false;
+  }
+
+  if (claim == false)
+  {
+    bP->busy      = false;
+    bP->migrating = false;
+    pthread_mutex_unlock(&rMutex);
+    svcRelease(bP);
+    return true;
+  }
+
+  const Def* dP = &bP->def;
+  if (strcmp(dP->from, "command") == 0)
+    snprintf(err, errLen, "'%s' runs a command of its own - c3 does not know its stores: a migration goes into a broker c3 set up", name);
+  else if ((strcmp(dP->store, "ramDB") == 0) || (strcmp(dP->history, "ramDB") == 0))
+    snprintf(err, errLen, "'%s' keeps its data in RAM only (ramDB): an import into it is gone when the import ends - corDB or mongoc", name);
+  else if (bP->busy)
+    snprintf(err, errLen, "'%s' is busy - %s", name, bP->migrating ? "a migration writes into it" : "starting or stopping");
+  else if ((strcmp(bP->state, "running") == 0) || (strcmp(bP->state, "starting") == 0) || (strcmp(bP->state, "stopping") == 0))
+    snprintf(err, errLen, "'%s' is %s - the import writes into its stores while it does not run: stop it first", name, bP->state);
+  else
+  {
+    bP->busy      = true;
+    bP->migrating = true;
+    memset(bP->usedSvc, 0, sizeof(bP->usedSvc));
+    pthread_mutex_unlock(&rMutex);
+    return true;
+  }
+
+  pthread_mutex_unlock(&rMutex);
+  return false;
+}
+
+
+
+//
+// migrateDef - the claimed broker's Def and its log; false: not there
+//
+static bool migrateDef(const char* name, Def* dP, Broker** bPP)
+{
+  pthread_mutex_lock(&rMutex);
+  Broker* bP = brokerFind(name);
+  if (bP != NULL)
+    *dP = bP->def;
+  *bPP = bP;
+  pthread_mutex_unlock(&rMutex);
+  return (bP != NULL);
+}
+
+//
+// migrateServices - the services its stores need (MongoDB, PostgreSQL), up and ready, their host ports in 'ports'
+//
+static bool migrateServices(Broker* bP, const Def* dP, int* ports, const char* logPath, char* err, int errLen)
+{
+  int mask = needs(dP) & ((1 << KIND_MONGO) | (1 << KIND_TIMESCALE));
+
+  for (int k = 0; k < KINDS; k++)
+  {
+    if ((mask & (1 << k)) == 0)
+      continue;
+
+    if (engine[0] == 0)
+    {
+      snprintf(err, errLen, "%s needs %s in a container: %s", dP->name, kinds[k].label, engineWhy);
+      return false;
+    }
+
+    char svc[96];
+    svcName(dP->set, k, svc, sizeof(svc));
+    pthread_mutex_lock(&rMutex);
+    snprintf(bP->usedSvc[k], sizeof(bP->usedSvc[k]), "%s", svc);
+    pthread_mutex_unlock(&rMutex);
+
+    logLine(logPath, "%s (%s) for %s", svc, kinds[k].label, dP->name);
+    ports[k] = svcEnsure(dP->set, k, logPath, err, errLen);
+    if (ports[k] < 0)
+      return false;
+  }
+
+  return true;
+}
+
+//
+// migrateRun - a command, its output into the log; its exit status, -1: not run or timed out
+//
+static int migrateRun(const char* logPath, int timeoutS, Argv* aP, char* const* envp)
+{
+  Str cmd = { NULL, 0, 0 };
+  argCommand(aP, &cmd);
+  logLine(logPath, "%s", cmd.s);
+  strFree(&cmd);
+
+  return engineToLogEnv(logPath, timeoutS, aP, envp);
+}
+
+
+
+//
+// runMigrateHasData - does the broker's store hold data? 1 yes, 0 no, -1 not known (its service or volume cannot be
+// asked without starting something). Only for a broker claimed.
+//
+//
+// dataFileCount - a corDB directory's files that hold something: an empty corDB has its _storageFormat and empty logs
+//
+static int dataFiles;
+
+static int dataFileCount(const char* path, const struct stat* sbP, int flag, struct FTW* ftwP)
+{
+  if ((flag == FTW_F) && (sbP->st_size > 0) && (strcmp(&path[ftwP->base], "_storageFormat") != 0))
+    ++dataFiles;
+  return 0;
+}
+
+int runMigrateHasData(const char* name)
+{
+  Def     d;
+  Broker* bP;
+  char    out[8192];
+
+  if (migrateDef(name, &d, &bP) == false)
+    return -1;
+
+  if (strcmp(d.store, "corDB") == 0)
+  {
+    if (strcmp(d.where, "container") == 0)
+    {
+      char vol[96];
+      brokerVolume(d.name, vol, sizeof(vol));
+      if ((engine[0] != 0) && (engineRun(out, sizeof(out), 20, "volume", "inspect", vol, NULL) != 0))
+        return 0;                                // no volume: nothing written yet
+      return -1;
+    }
+
+    char data[2400];
+    brokerDataPath(&d, data, sizeof(data));
+    static pthread_mutex_t dfMutex = PTHREAD_MUTEX_INITIALIZER;   // nftw's callback has no context of its own: dataFiles
+    pthread_mutex_lock(&dfMutex);
+    dataFiles = 0;
+    int rc    = nftw(data, dataFileCount, 16, FTW_PHYS);
+    int e     = errno;
+    int n     = dataFiles;
+    pthread_mutex_unlock(&dfMutex);
+    if (rc != 0)
+      return (e == ENOENT) ? 0 : -1;
+    return (n > 0) ? 1 : 0;
+  }
+
+  //
+  // mongoc: the databases of its MongoDB named as its own (c3_<name>, c3_<name>-<tenant>) - asked of the service
+  // when it runs
+  //
+  char svc[96];
+  char db[96];
+  svcName(d.set, KIND_MONGO, svc, sizeof(svc));
+  dbNameOf(d.name, "", db, sizeof(db));
+
+  if ((engine[0] == 0) || (engineRun(out, sizeof(out), 20, "exec", svc, "mongosh", "--quiet", "--eval",
+                                     "db.adminCommand({listDatabases: 1, nameOnly: true}).databases.map(x => x.name).join('\\n')", NULL) != 0))
+    return -1;
+
+  char* save = NULL;
+  int   dbLen = strlen(db);
+  for (char* l = strtok_r(out, "\n", &save); l != NULL; l = strtok_r(NULL, "\n", &save))
+  {
+    if ((strncmp(l, db, dbLen) == 0) && ((l[dbLen] == 0) || (l[dbLen] == '-')))
+      return 1;
+  }
+  return 0;
+}
+
+
+
+//
+// runMigrateBackup - the broker's stores, as they are, into 'dir' (made): corDB's directory (its history in it too)
+// copied; MongoDB's databases of its (store and history) mongodump'ed, an archive a database; PostgreSQL's (the timescale
+// history) pg_dump'ed, one file a database. Its services up meanwhile. false: why
+//
+bool runMigrateBackup(const char* name, const char* dir, const char* logPath, char* err, int errLen)
+{
+  Def     d;
+  Broker* bP;
+  int     ports[KINDS] = { 0 };
+  char    out[8192];
+  char    path[4400];
+
+  if (migrateDef(name, &d, &bP) == false)
+  {
+    snprintf(err, errLen, "no broker '%s' is kept here", name);
+    return false;
+  }
+
+  if (dirsMake(dir) == false)
+  {
+    snprintf(err, errLen, "cannot make %s: %s", dir, strerror(errno));
+    return false;
+  }
+
+  if (strcmp(d.store, "corDB") == 0)
+  {
+    snprintf(path, sizeof(path), "%s/corDB", dir);
+
+    if (strcmp(d.where, "container") == 0)
+    {
+      //
+      // The volume's /data through a container that is created and not run: `cp` takes it out as this user
+      //
+      char vol[96];
+      char ctr[128];
+      char image[512];
+
+      brokerVolume(d.name, vol, sizeof(vol));
+      snprintf(ctr, sizeof(ctr), "c3-backup-%s", d.name);
+      if (engineRun(out, sizeof(out), 20, "volume", "inspect", vol, NULL) != 0)
+        logLine(logPath, "backup: no volume %s - corDB has written nothing yet", vol);
+      else
+      {
+        if (defImage(&d, image, sizeof(image), err, errLen) == false)
+          return false;
+
+        Argv a = { { NULL }, 0 };
+        engineRun(out, sizeof(out), 30, "rm", "-f", ctr, NULL);
+        argAdd(&a, engine); argAdd(&a, "create"); argAdd(&a, "--name"); argAdd(&a, ctr); argAdd(&a, "--label"); argAdd(&a, "c3=run");
+        argAdd(&a, "-v"); argAddf(&a, "%s:/data:ro", vol); argAdd(&a, image);
+        int status = migrateRun(logPath, 120, &a, NULL);
+        argFree(&a);
+        if (status == 0)
+        {
+          argAdd(&a, engine); argAdd(&a, "cp"); argAddf(&a, "%s:/data", ctr); argAdd(&a, path);
+          status = migrateRun(logPath, 6 * 3600, &a, NULL);
+          argFree(&a);
+        }
+        engineRun(out, sizeof(out), 30, "rm", "-f", ctr, NULL);
+        if (status != 0)
+        {
+          snprintf(err, errLen, "the copy of the volume %s failed - the log says why", vol);
+          return false;
+        }
+      }
+    }
+    else
+    {
+      char data[2400];
+      struct stat st;
+      brokerDataPath(&d, data, sizeof(data));
+      if (stat(data, &st) != 0)
+        logLine(logPath, "backup: no %s - corDB has written nothing yet", data);
+      else
+      {
+        logLine(logPath, "backup: %s copied to %s", data, path);
+        if (treeCopy(data, path) == false)
+        {
+          snprintf(err, errLen, "the copy of %s to %s failed: %s", data, path, strerror(errno));
+          return false;
+        }
+      }
+    }
+  }
+
+  if (migrateServices(bP, &d, ports, logPath, err, errLen) == false)
+    return false;
+
+  //
+  // MongoDB: the store's databases and a mongoc history's (c3_<name>[-<tenant>], c3_<name>_h[-<tenant>]) - one archive a
+  // database (mongorestore --archive --gzip puts it back under its name)
+  //
+  bool mongoStore   = (strcmp(d.store, "mongoc") == 0);
+  bool mongoHistory = (strcmp(d.history, "mongoc") == 0);
+  if (mongoStore || mongoHistory)
+  {
+    char svc[96];
+    char db[96];
+    char dbh[96];
+
+    svcName(d.set, KIND_MONGO, svc, sizeof(svc));
+    dbNameOf(d.name, "", db, sizeof(db));
+    dbNameOf(d.name, "_h", dbh, sizeof(dbh));
+
+    if (engineRun(out, sizeof(out), 30, "exec", svc, "mongosh", "--quiet", "--eval",
+                  "db.adminCommand({listDatabases: 1, nameOnly: true}).databases.map(x => x.name).join('\\n')", NULL) != 0)
+    {
+      snprintf(err, errLen, "the databases of %s cannot be listed: %.300s", svc, out);
+      return false;
+    }
+
+    char* save = NULL;
+    for (char* dbName = strtok_r(out, "\n", &save); dbName != NULL; dbName = strtok_r(NULL, "\n", &save))
+    {
+      int  dl    = strlen(db);
+      int  hl    = strlen(dbh);
+      bool mine  = mongoStore   && (strncmp(dbName, db, dl) == 0)  && ((dbName[dl] == 0) || (dbName[dl] == '-'));
+      bool mineH = mongoHistory && (strncmp(dbName, dbh, hl) == 0) && ((dbName[hl] == 0) || (dbName[hl] == '-'));
+
+      if (!mine && !mineH)
+        continue;
+
+      char tmp[200];
+      Argv a = { { NULL }, 0 };
+
+      snprintf(tmp, sizeof(tmp), "/tmp/c3-backup-%s.archive.gz", dbName);
+      argAdd(&a, engine); argAdd(&a, "exec"); argAdd(&a, svc); argAdd(&a, "mongodump"); argAdd(&a, "--quiet");
+      argAdd(&a, "--db"); argAdd(&a, dbName); argAddf(&a, "--archive=%s", tmp); argAdd(&a, "--gzip");
+      int status = migrateRun(logPath, 6 * 3600, &a, NULL);
+      argFree(&a);
+
+      if (status == 0)
+      {
+        snprintf(path, sizeof(path), "%s/%s.archive.gz", dir, dbName);
+        argAdd(&a, engine); argAdd(&a, "cp"); argAddf(&a, "%s:%s", svc, tmp); argAdd(&a, path);
+        status = migrateRun(logPath, 6 * 3600, &a, NULL);
+        argFree(&a);
+      }
+      char rmOut[256];
+      engineRun(rmOut, sizeof(rmOut), 30, "exec", svc, "rm", "-f", tmp, NULL);
+
+      if (status != 0)
+      {
+        snprintf(err, errLen, "mongodump of %s in %s failed - the log says why", dbName, svc);
+        return false;
+      }
+    }
+  }
+
+  //
+  // PostgreSQL (timescale): each database of its history - c3_<name>_h and c3_<name>_h_<tenant> - one dump a database
+  //
+  if (strcmp(d.history, "timescale") == 0)
+  {
+    char svc[96];
+    char dbh[96];
+    char sql[512];
+
+    svcName(d.set, KIND_TIMESCALE, svc, sizeof(svc));
+    dbNameOf(d.name, "_h", dbh, sizeof(dbh));
+    snprintf(sql, sizeof(sql), "SELECT datname FROM pg_database WHERE datname = '%s' OR datname LIKE '%s\\_%%'", dbh, dbh);
+
+    if (engineRun(out, sizeof(out), 30, "exec", svc, "psql", "-U", "postgres", "-Atc", sql, NULL) != 0)
+    {
+      snprintf(err, errLen, "the databases of %s cannot be listed: %.300s", svc, out);
+      return false;
+    }
+
+    char* save = NULL;
+    for (char* dbName = strtok_r(out, "\n", &save); dbName != NULL; dbName = strtok_r(NULL, "\n", &save))
+    {
+      char tmp[200];
+      Argv a = { { NULL }, 0 };
+
+      if (dbName[0] == 0)
+        continue;
+
+      snprintf(tmp, sizeof(tmp), "/tmp/c3-backup-%s.dump", dbName);
+      argAdd(&a, engine); argAdd(&a, "exec"); argAdd(&a, svc); argAdd(&a, "pg_dump"); argAdd(&a, "-U"); argAdd(&a, "postgres");
+      argAdd(&a, "-Fc"); argAdd(&a, "-f"); argAdd(&a, tmp); argAdd(&a, dbName);
+      int status = migrateRun(logPath, 6 * 3600, &a, NULL);
+      argFree(&a);
+
+      if (status == 0)
+      {
+        snprintf(path, sizeof(path), "%s/%s.pgdump", dir, dbName);
+        argAdd(&a, engine); argAdd(&a, "cp"); argAddf(&a, "%s:%s", svc, tmp); argAdd(&a, path);
+        status = migrateRun(logPath, 6 * 3600, &a, NULL);
+        argFree(&a);
+      }
+      char rmOut[256];
+      engineRun(rmOut, sizeof(rmOut), 30, "exec", svc, "rm", "-f", tmp, NULL);
+
+      if (status != 0)
+      {
+        snprintf(err, errLen, "pg_dump of %s in %s failed - the log says why", dbName, svc);
+        return false;
+      }
+    }
+  }
+
+  return true;
+}
+
+
+
+//
+// runMigrateImport - coraine-import into the broker's stores, by its store options as a start gives them, the stream
+// 'streamPath'; its report and log into 'logPath'. coraine-import's exit status (0: all imported, 1: something
+// refused), -1: it did not run (why)
+//
+int runMigrateImport(const char* name, const char* streamPath, const char* logPath, char* err, int errLen)
+{
+  Def     d;
+  Broker* bP;
+  int     ports[KINDS] = { 0 };
+
+  if (migrateDef(name, &d, &bP) == false)
+  {
+    snprintf(err, errLen, "no broker '%s' is kept here", name);
+    return -1;
+  }
+
+  if (migrateServices(bP, &d, ports, logPath, err, errLen) == false)
+    return -1;
+
+  bool   container = (strcmp(d.where, "container") == 0);
+  Argv   a         = { { NULL }, 0 };
+  char** env       = NULL;
+
+  if (container)
+  {
+    char image[512];
+    char vol[96];
+    char streamDir[2400];
+    char out[2048];
+
+    if ((networkEnsure(err, errLen) == false) || (defImage(&d, image, sizeof(image), err, errLen) == false) ||
+        (imageEnsure(image, logPath, err, errLen) == false))
+      return -1;
+
+    snprintf(streamDir, sizeof(streamDir), "%s", streamPath);
+    char* slash = strrchr(streamDir, '/');
+    if (slash != NULL) *slash = 0;
+
+    brokerVolume(d.name, vol, sizeof(vol));
+    if (d.dbDir)
+    {
+      char label[128];
+      snprintf(label, sizeof(label), "c3.broker=%s", d.name);
+      engineRun(out, sizeof(out), 30, "volume", "create", "--label", "c3=run", "--label", label, vol, NULL);
+    }
+
+    argAdd(&a, engine); argAdd(&a, "run"); argAdd(&a, "--rm");
+    argAdd(&a, "--label"); argAdd(&a, "c3=run");
+    argAdd(&a, "--network"); argAdd(&a, "c3");
+    if (d.dbDir)
+    {
+      argAdd(&a, "-v"); argAddf(&a, "%s:/data", vol);
+    }
+    argAdd(&a, "-v"); argAddf(&a, "%s:/migrate:ro", streamDir);
+    argAdd(&a, "--entrypoint"); argAdd(&a, "coraine-import");
+    argAdd(&a, image);
+    storeArgs(&d, ports, true, true, &a);
+    argAdd(&a, "--file"); argAddf(&a, "/migrate/%s", (slash != NULL) ? slash + 1 : streamPath);
+  }
+  else
+  {
+    char path[2400];
+
+    if (strcmp(d.from, "build") == 0)
+    {
+      char bdir[2300];
+      char envFile[2400];
+
+      buildDirOf(d.build, bdir, sizeof(bdir));
+      snprintf(envFile, sizeof(envFile), "%s/install/env", bdir);
+      snprintf(path, sizeof(path), "%s/install/bin/coraine-import", bdir);
+      if (access(path, X_OK) != 0)
+      {
+        snprintf(err, errLen, "the build '%s' has no coraine-import (%s) - a build with MIGRATE (on by default)", d.build, path);
+        return -1;
+      }
+      argAdd(&a, "/bin/sh"); argAdd(&a, "-c"); argAdd(&a, ". \"$0\" || exit 1\nexec \"$@\""); argAdd(&a, envFile);
+      argAdd(&a, path);
+    }
+    else
+    {
+      char coraine[2048];
+      char version[64];
+
+      //
+      // Beside the installed coraine (the package installs both), else in $PATH
+      //
+      installedFind(coraine, sizeof(coraine), version, sizeof(version));
+      char* slash = strrchr(coraine, '/');
+      if (slash != NULL)
+      {
+        snprintf(path, sizeof(path), "%.*s/coraine-import", (int) (slash - coraine), coraine);
+        if (access(path, X_OK) != 0)
+          path[0] = 0;
+      }
+      else
+        path[0] = 0;
+
+      if ((path[0] == 0) && (inPath("coraine-import", path, sizeof(path)) == false))
+      {
+        snprintf(err, errLen, "no coraine-import beside the installed coraine nor in $PATH - the coraine package installs it");
+        return -1;
+      }
+      argAdd(&a, path);
+    }
+
+    storeArgs(&d, ports, false, false, &a);
+    argAdd(&a, "--file"); argAdd(&a, streamPath);
+    env = envClean(NULL);
+  }
+
+  int status = migrateRun(logPath, 12 * 3600, &a, env);
+  argFree(&a);
+  if (env != NULL) free(env);
+
+  if (status == -1)
+  {
+    snprintf(err, errLen, "coraine-import did not run, or ran longer than 12 hours");
+    return -1;
+  }
+  if (WIFSIGNALED(status))
+  {
+    snprintf(err, errLen, "coraine-import died of signal %d", WTERMSIG(status));
+    return -1;
+  }
+  return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+}
+
+
+
+//
+// runMigrateSettings - after an Orion migration: the broker's default user @context the file 'context' (the names of
+// both APIs), and the NGSIv2 API on. Kept in c3.json. false: why
+//
+bool runMigrateSettings(const char* name, const char* context, bool ngsiv2, char* err, int errLen)
+{
+  pthread_mutex_lock(&rMutex);
+  Broker* bP = brokerFind(name);
+
+  if (bP == NULL)
+  {
+    pthread_mutex_unlock(&rMutex);
+    snprintf(err, errLen, "no broker '%s' is kept here", name);
+    return false;
+  }
+
+  Def* dP = &bP->def;
+  if ((context != NULL) && bridgesConfigOwn(dP) && hasBridge(dP, "dds") && (dP->dds.vocabulary[0] != 0))
+  {
+    pthread_mutex_unlock(&rMutex);
+    snprintf(err, errLen, "'%s' has the DDS mapping's @context as its default user context - one only: the migration's is %s", name, context);
+    return false;
+  }
+
+  if (context != NULL)
+    snprintf(dP->userContext, sizeof(dP->userContext), "%s", context);
+  if (ngsiv2)
+    dP->ngsiv2 = true;
+
+  Str def = { NULL, 0, 0 };
+  defRender(dP, &def);
+  pthread_mutex_unlock(&rMutex);
+
+  bool ok = configRunBrokerPut(def.s, err, errLen);
+  strFree(&def);
+  return ok;
 }
 
 

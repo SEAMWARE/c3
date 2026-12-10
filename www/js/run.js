@@ -2,9 +2,10 @@
 // run.js - the Operate page: brokers started and stopped on this machine, natively or in a container, and the
 // services they use
 //
-// Four views, one shown at a time: Set up and start a broker, Brokers and Containers; a broker's card (or a service's)
+// Five views, one shown at a time: Set up and start a broker, Brokers, Containers and Data; a broker's card (or a service's)
 // with its log; Set up a broker step 1, what runs (a build, the installed coraine, an image, or the settings of
-// a broker started earlier); step 2, how it runs - the form, the command and the services it brings up
+// a broker started earlier); step 2, how it runs - the form, the command and the services it brings up; Migrate (migrate.js),
+// another broker's database into a broker kept
 //
 // Copyright 2026 Seamware
 // SPDX-License-Identifier: Apache-2.0
@@ -24,6 +25,7 @@ import { logLine } from './logline.js';
 import { t, tk, plural } from './i18n.js';
 import { helpShow } from './compile.js';
 import { pickDir } from './source.js';
+import { Migrate } from './migrate.js';
 
 //
 // The states of a broker or a service as the backend and Docker/Podman name them (also CSS classes), shown translated
@@ -191,7 +193,7 @@ const FORM_HELP = {
   port: [tk('Port'), tk('The broker\'s HTTP port: where the NGSI-LD API answers (`--port`). 1026 is NGSI-LD\'s usual one.')],
   healthPort: [tk('Health port'), tk('A second port with only the health report (`--healthPort`): c³ reads it every few seconds for the broker\'s state, memory and requests. Empty: none - c³ then knows less about the broker.')],
   grace: [tk('Grace (s)'), tk('On **Stop**, the seconds the broker has to finish what it is doing after SIGTERM, before c³ kills it (SIGKILL).')],
-  switches: [tk('Switches'), tk('- **WebSocket transport**: subscriptions and notifications over WebSocket too (`--transports ws`).\n- **admin API**: the broker\'s configuration, metrics and trace levels - the broker\'s card shows them (`--apiPlugins admin`).\n- **distributed operations**: queries and updates forwarded to the Context Sources registered (`--distributed`).\n- **verbose log**: more in the broker\'s log (`-v`).')],
+  switches: [tk('Switches'), tk('- **WebSocket transport**: subscriptions and notifications over WebSocket too (`--transports ws`).\n- **admin API**: the broker\'s configuration, metrics and trace levels - the broker\'s card shows them (`--apiPlugins admin`).\n- **NGSIv2 API**: the same entities through NGSIv2 too, for Orion\'s clients - with the @context a migration from Orion writes as the default user context (`--apiPlugins ngsiv2`).\n- **distributed operations**: queries and updates forwarded to the Context Sources registered (`--distributed`).\n- **verbose log**: more in the broker\'s log (`-v`).')],
   bridges: [tk('Bridges'), tk('A bridge connects the broker to another world: MQTT topics, DDS (ROS 2), Modbus devices, OPC UA servers, CKAN open data, AAS servers - their data become entities, and changes go back. Only the bridges this broker has are offered. Without a configuration file of your own, c³ writes one from what this form says.')],
   ckan: [tk('CKAN data'), tk('Open-data datasets from CKAN portals, read through the ckan bridge when the broker starts: one entity per row.')],
   opcua: [tk('OPC UA'), tk('An OPC UA server (machines, PLCs): its model roots become entities, and each channel ties one of its nodes to an entity\'s attribute. **Map an OPC UA server** picks them on the server\'s tree.')],
@@ -221,6 +223,7 @@ function pluginsOf(version) {
 const PLUGINS = [
   ['ws',      tk('WebSocket transport'), 'TRANSPORTS', '--transports ws', ['transports', 'ws']],
   ['admin',   tk('admin API'),           'ADMIN_API',  '--apiPlugins admin', ['api', 'admin']],
+  ['ngsiv2',  tk('NGSIv2 API'),          null,         '--apiPlugins ngsiv2', ['api', 'ngsiv2']],
   ['distributed', tk('distributed operations'), 'REGISTRATIONS', '--distributed', null],
   ['verbose', tk('verbose log'),         null,         '-v', null],
 ];
@@ -286,6 +289,9 @@ export class Run {
 
     $('rn-start').addEventListener('click', () => this.start());
     $('rn-new').addEventListener('click', () => this.startNew());
+    this.migrate = new Migrate(this);
+    $('rn-migrate').addEventListener('click', () => this.showView('migrate'));
+    $('mg-back').addEventListener('click', () => this.showView('list'));
     $('rn-card-back').addEventListener('click', () => (this.back ? this.select(this.back.kind, this.back.name) : this.showView('list')));
     $('rn-pick-back').addEventListener('click', () => this.showView('list'));
     $('rn-form-back').addEventListener('click', () => {
@@ -582,7 +588,7 @@ export class Run {
     return {
       name: '', set: 'cordb', from: 'installed', build: '', tag: '', where: 'native',
       store: 'corDB', dbDir: true, dbPath: '', history: 'corDB', opts: {}, port: 1026, healthPort: 1027, grace: 30,
-      ws: true, admin: true, distributed: true, verbose: true, bridges: [], bridgeConfig: '', userContext: '', ckan: [], args: '',
+      ws: true, admin: true, ngsiv2: false, distributed: true, verbose: true, bridges: [], bridgeConfig: '', userContext: '', ckan: [], args: '',
       opcua: this.opcuaDefaults(), dds: this.ddsDefaults(), aas: this.aasDefaults(),
     };
   }
@@ -614,7 +620,7 @@ export class Run {
   //
   showView(mode) {
     this.mode = mode;
-    const views = { list: 'rn-view-list', item: 'rn-view-item', pick: 'rn-view-pick', form: 'rn-view-form' };
+    const views = { list: 'rn-view-list', item: 'rn-view-item', pick: 'rn-view-pick', form: 'rn-view-form', migrate: 'rn-view-migrate' };
     for (const [m, id] of Object.entries(views)) {
       const v = $(id);
       if ('dmHidden' in v.dataset) v.dataset.dmHidden = m === mode ? '' : '1';
@@ -624,6 +630,7 @@ export class Run {
     if (mode === 'pick') { this.renderPicks(); if (this.containers()) this.loadImages(); }
     if (mode === 'form') this.renderForm();
     if (mode === 'list' && this.state) this.renderLists();
+    if (mode === 'migrate') this.migrate.show(); else this.migrate.hide();
     const page = $('page-run');
     if (page) page.scrollTop = 0;
   }
@@ -1484,7 +1491,7 @@ export class Run {
     this.f = {
       name: d.name, set: d.set, from: d.from, build: d.build || '', tag, where: d.where,
       store: d.store, dbDir: d.dbDir, dbPath: d.dbPath || '', history: d.history, opts: {}, optsRaw: d.options || '', port: d.port, healthPort: d.healthPort, grace: d.grace,
-      ws: (d.transports || []).includes('ws'), admin: d.admin, distributed: d.distributed !== false, verbose: d.verbose, bridges: [...(d.bridges || [])],
+      ws: (d.transports || []).includes('ws'), admin: d.admin, ngsiv2: !!d.ngsiv2, distributed: d.distributed !== false, verbose: d.verbose, bridges: [...(d.bridges || [])],
       bridgeConfig: d.bridgeConfig || '', userContext: d.userContext || '', ckan: [...(d.ckan || [])], args: d.args || '',
       opcua: this.opcuaDefaults(), dds: this.ddsDefaults(), aas: this.aasDefaults(),
     };
@@ -2677,7 +2684,7 @@ export class Run {
       name: f.name, set: f.set, from: f.from, where: f.where, store: f.store, dbDir: f.store === 'corDB',
       dbPath: f.store === 'corDB' && f.where !== 'container' ? f.dbPath : '',
       history: f.history, port: f.port, healthPort: f.healthPort || 0, grace: f.grace || 30,
-      transports: f.ws ? ['ws'] : [], admin: !!f.admin, distributed: !!f.distributed, verbose: !!f.verbose, bridges: f.bridges,
+      transports: f.ws ? ['ws'] : [], admin: !!f.admin, ngsiv2: !!f.ngsiv2, distributed: !!f.distributed, verbose: !!f.verbose, bridges: f.bridges,
       args: f.args, options: this.optionsArg(),
     };
     if (f.bridgeConfig) d.bridgeConfig = f.bridgeConfig;

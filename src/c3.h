@@ -256,6 +256,12 @@ extern bool  runInit(void);                       // after configLoad: the broke
 extern void  runRequest(CorHttpConn* connP, const char* path);
 extern void  runCapabilities(Str* sP);            // "run": {...} of GET /api/capabilities
 extern void  runShutdown(void);                   // c3 stops: the brokers keep running; c3's own helpers stop
+extern bool  runMigrateClaim(const char* name, bool claim, char* err, int errLen);   // a migration's target held against a start / let go
+extern int   runMigrateHasData(const char* name);  // its store holds data: 1, 0, -1 not known
+extern bool  runMigrateBackup(const char* name, const char* dir, const char* logPath, char* err, int errLen);
+extern int   runMigrateImport(const char* name, const char* streamPath, const char* logPath, char* err, int errLen);   // coraine-import's exit status, -1
+extern bool  runMigrateSettings(const char* name, const char* context, bool ngsiv2, char* err, int errLen);   // its default user @context, the NGSIv2 API
+extern void  migrateRequest(CorHttpConn* connP, const char* path);   // /api/run/migrate... (migrate.c)
 extern bool  runDashboardMcp(char* url, int urlLen, char* token, int tokenLen, char* why, int whyLen);   // AI Assist: WireCloud's MCP server + a token
 extern bool  runDashboardOrigin(const char* origin);   // WireCloud's Origin, while the Dashboard runs
 extern void  runDashboardWidgetWrite(const char* method, const char* broker, const char* tenant, const char* path);  // in the Dashboard's log
