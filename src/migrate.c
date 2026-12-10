@@ -121,7 +121,8 @@ static Job             job;
 
 // -----------------------------------------------------------------------------
 //
-// toolsFind - the readers' directory ("": none) and python3
+// toolsFind - the readers' directory ("": none) and python3: c3's own (an installation's <prefix>/libexec/venv - the
+// Homebrew formula's, with pymongo) before the one in $PATH
 //
 static void toolsFind(char* dir, int dirLen, char* python, int pythonLen)
 {
@@ -152,7 +153,14 @@ static void toolsFind(char* dir, int dirLen, char* python, int pythonLen)
     }
   }
 
-  if (inPath("python3", python, pythonLen) == false)
+  char own[4200] = "";
+  int  wl  = strlen(c3WwwDir);
+  int  sl  = sizeof("/share/c3/www") - 1;
+  if ((wl > sl) && (strcmp(&c3WwwDir[wl - sl], "/share/c3/www") == 0))            // installed: <prefix>/share/c3/www
+    snprintf(own, sizeof(own), "%.*s/libexec/venv/bin/python3", wl - sl, c3WwwDir);
+  if ((own[0] != 0) && (access(own, X_OK) == 0))   // the venv's own path, not resolved: its python3 is a link
+    snprintf(python, pythonLen, "%s", own);
+  else if (inPath("python3", python, pythonLen) == false)
     python[0] = 0;
 }
 

@@ -12,6 +12,8 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 class C3 < Formula
+  include Language::Python::Virtualenv
+
   desc "Coraine Control Center - compile, configure and connect NGSI-LD brokers, with AI Assist"
   homepage "https://github.com/SEAMWARE/c3"
   license "Apache-2.0"
@@ -48,6 +50,17 @@ class C3 < Formula
   end
 
   depends_on "openssl@3"
+  depends_on "python@3.13"                              # Migrate's readers (coraine's tools/migrate), with pymongo
+
+  resource "dnspython" do
+    url "https://files.pythonhosted.org/packages/76/49/900383b471c645a3c397f47b3211d1fcecb3a540c98f683494cdf86b33de/dnspython-2.9.2.tar.gz"
+    sha256 "8d4d39a513e649d634004ce4d39ade2352efcea472a0247535a5c2d18a9d7ba9"
+  end
+
+  resource "pymongo" do
+    url "https://files.pythonhosted.org/packages/2f/f6/2b2ec725f2c31e9267b3c0c7a0e79ab0070a04bca24819bf50e61334a244/pymongo-4.20.2.tar.gz"
+    sha256 "b6407c115176d9aef64594630b8f79ea10d8a272dc2df586b158534d7e152e16"
+  end
 
   def install
     libs = buildpath/"cor"
@@ -66,6 +79,10 @@ class C3 < Formula
 
     bin.install "c3", buildpath/"corMcp/corMcp"
     (share/"c3").install "www"
+
+    # Migrate's python: c3 takes <prefix>/libexec/venv/bin/python3 before the python3 in $PATH
+    venv = virtualenv_create(libexec/"venv", "python3.13")
+    venv.pip_install resources.select { |r| %w[dnspython pymongo].include?(r.name) }
   end
 
   def caveats
@@ -75,6 +92,8 @@ class C3 < Formula
         install Claude Code and log in (https://claude.com/claude-code), then start c3 as  C3_DEV=1 c3
       Its instructions and knowledge: a clone of SEAMWARE-cor/coraine-assistant in ~/git/coraine-assistant
         (or C3_ASSIST_DIR=<the clone>).
+      Migrate (from Orion / Orion-LD) uses coraine's readers from a coraine clone (Compile's Source), with
+        c3's own Python and pymongo; for an Orion-LD history also:  #{libexec}/venv/bin/pip install "psycopg[binary]"
     EOS
   end
 
@@ -85,6 +104,7 @@ class C3 < Formula
     assert_match "<html", shell_output("curl -s http://127.0.0.1:#{port}/")
     assert_match(/^c3 \d+\.\d+\.\d+/, shell_output("#{bin}/c3 --version"))
     assert_match "corMcp", shell_output("#{bin}/corMcp --broker http://127.0.0.1:1 < /dev/null 2>&1", 0)
+    system libexec/"venv/bin/python3", "-c", "import pymongo"
   ensure
     Process.kill("TERM", pid) if pid
   end
