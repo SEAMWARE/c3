@@ -16,10 +16,11 @@ documents, temporal, <code>/version</code>, and the API plugins' paths. The noti
 context source subscription made over the connection come back on it.</p>
 
 <h2 id="connect">Connecting</h2>
-<p><code>GET /ngsi-ld/v1/ws</code> on the broker's HTTP port, with <code>Upgrade: websocket</code> (RFC 6455,
+<p><code>GET /ngsi-ld/ex/v1/ws</code> on the broker's HTTP port, with <code>Upgrade: websocket</code> (RFC 6455,
 version 13). Both HTTP servers serve it - libmicrohttpd and the built-in one. The subprotocol
 <code>ngsi-ld.json</code> may be asked for in <code>Sec-WebSocket-Protocol</code>, and is then confirmed; asking for
 none is the same.</p>
+<p>The WebSocket is under <code>/ngsi-ld/ex/v1</code>, where coraine serves what the NGSI-LD API does not have. Up to coraine 0.10.0 it was under <code>/ngsi-ld/v1</code> (<code>/ngsi-ld/v1/ws</code>); 0.11.0 still answers that path, deprecated, and the release after answers it with an error that names the <code>/ngsi-ld/ex/v1</code> one.</p>
 <p>The broker's first message names the connection:</p>
 <pre>{ "metadata": { "connection": "urn:ngsi-ld:WebSocket:4ddb4c6be94beb41-7" } }</pre>
 <p>The id is of this run of the broker - a random part, new at every start, and the connection's number. An id
@@ -28,7 +29,7 @@ of another run, or of another broker instance on the same store, names no connec
   <tr><th>The upgrade is refused for</th><th>Status</th></tr>
   <tr><td>no <code>Sec-WebSocket-Key</code>; a version other than 13; a subprotocol other than <code>ngsi-ld.json</code></td><td>400</td></tr>
   <tr><td>an NGSI-LD header in the upgrade request - <code>NGSILD-Tenant</code>, <code>Link</code>, <code>NGSILD-Snapshot</code></td><td>400</td></tr>
-  <tr><td>a path other than <code>/ngsi-ld/v1/ws</code></td><td>404</td></tr>
+  <tr><td>a path other than <code>/ngsi-ld/ex/v1/ws</code></td><td>404</td></tr>
 </table>
 
 <h2 id="messages">Messages</h2>

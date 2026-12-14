@@ -471,19 +471,19 @@ the HTTP port, once every service is registered. It runs <code>--httpLoops</code
 <h3 id="transports"><code>--transports</code></h3>
 <table class="g-opts">
   <tr><th>Short · variable · type</th><td><code>-transports</code> · <code>CORAINE_TRANSPORTS</code> · String</td></tr>
-  <tr><th>Default</th><td>none - no transport plugin, <code>GET /ngsi-ld/v1/ws</code> is not upgraded</td></tr>
+  <tr><th>Default</th><td>none - no transport plugin, <code>GET /ngsi-ld/ex/v1/ws</code> is not upgraded</td></tr>
   <tr><th>Values</th><td>a comma-separated list of transport plugins, at most 4: <code>ws</code>; a short name or a path to the <code>.so</code></td></tr>
   <tr><th>Plugin</th><td>core (loads <code>&lt;plugin dir&gt;/transport/&lt;name&gt;.so</code>)</td></tr>
   <tr><th>Build switch</th><td><code>COR_FEATURE_TRANSPORTS</code></td></tr>
 </table>
 <p>Transport plugins carry the broker's API over another protocol. <code>ws</code> is the WebSocket: the HTTP port
-upgrades <code>GET /ngsi-ld/v1/ws</code> to a WebSocket, which takes every request the HTTP API takes, and the
+upgrades <code>GET /ngsi-ld/ex/v1/ws</code> to a WebSocket, which takes every request the HTTP API takes, and the
 subscriptions made over it notify on it (<a href="#docs/websocket">WebSocket</a>). Both HTTP servers serve it. A
 plugin that cannot be loaded or started stops the broker: <code>transport plugin 'nope'
 (/opt/seamware/plugins/transport/nope.so): not found</code>.</p>
 <p>In the build by default; <code>-DCOR_FEATURE_TRANSPORTS=OFF</code> leaves it out, and the option with it.</p>
 <pre>coraine -db corDB --transports ws
-curl -i localhost:1026/ngsi-ld/v1/ws -H 'Connection: Upgrade' -H 'Upgrade: websocket' \
+curl -i localhost:1026/ngsi-ld/ex/v1/ws -H 'Connection: Upgrade' -H 'Upgrade: websocket' \
      -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ=='
 <span class="c"># HTTP/1.1 101 Switching Protocols, then {"metadata":{"connection":"urn:ngsi-ld:WebSocket:446715eee556c76b-1"}}</span></pre>
 
@@ -2262,7 +2262,7 @@ roles; <code>resource_access.&lt;client&gt;.roles</code> is a Keycloak client's 
 </table>
 <p>The role that reads: <code>GET</code>, <code>HEAD</code>, <code>OPTIONS</code>, and the queries that are POSTs -
 <code>POST /ngsi-ld/v1/entityOperations/query</code>, <code>POST /ngsi-ld/v1/temporal/entityOperations/query</code>
-and <code>POST /ngsi-ld/v1/temporal/timepoint/entityOperations/query</code>. A token with only this role that writes
+and <code>POST /ngsi-ld/ex/v1/temporal/timepoint/entityOperations/query</code>. A token with only this role that writes
 gets a 403 (<code>a write needs the role 'ngsild-write' (claim 'realm_access.roles')</code>). Not empty (see
 <code>--oidcRolesClaim</code>).</p>
 <pre>coraine --auth oidc --oidcIssuer https://keycloak.example.org/realms/city --oidcReadRole city-viewer</pre>

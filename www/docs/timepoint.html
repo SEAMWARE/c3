@@ -7,20 +7,22 @@
 <code>/temporal/entities</code>. NGSI-LD v2.1 (ETSI DATAINFRA(26)000027).</p>
 
 <pre><span class="c"># the vehicle as the broker held it at 10:00</span>
-curl 'http://localhost:1026/ngsi-ld/v1/temporal/timepoint/entities/urn:ngsi-ld:Vehicle:A100?timeAt=2026-10-20T10:00:00Z'
+curl 'http://localhost:1026/ngsi-ld/ex/v1/temporal/timepoint/entities/urn:ngsi-ld:Vehicle:A100?timeAt=2026-10-20T10:00:00Z'
 
 <span class="c"># the vehicles faster than 50 then</span>
-curl 'http://localhost:1026/ngsi-ld/v1/temporal/timepoint/entities?type=Vehicle&amp;q=speed&gt;50&amp;timeAt=2026-10-20T10:00:00Z'</pre>
+curl 'http://localhost:1026/ngsi-ld/ex/v1/temporal/timepoint/entities?type=Vehicle&amp;q=speed&gt;50&amp;timeAt=2026-10-20T10:00:00Z'</pre>
 
 <h2 id="resources">The resources</h2>
 <div class="g-scroll">
 <table class="gtable">
   <tr><th>Resource</th><th>Operation</th><th>Core API counterpart</th></tr>
-  <tr><td><code>GET /ngsi-ld/v1/temporal/timepoint/entities/{entityId}</code></td><td>retrieveEntityTimepoint</td><td><code>GET /entities/{entityId}</code></td></tr>
-  <tr><td><code>GET /ngsi-ld/v1/temporal/timepoint/entities</code></td><td>queryEntityTimepoint</td><td><code>GET /entities</code></td></tr>
-  <tr><td><code>POST /ngsi-ld/v1/temporal/timepoint/entityOperations/query</code></td><td>queryEntityTimepoint</td><td><code>POST /entityOperations/query</code></td></tr>
+  <tr><td><code>GET /ngsi-ld/ex/v1/temporal/timepoint/entities/{entityId}</code></td><td>retrieveEntityTimepoint</td><td><code>GET /entities/{entityId}</code></td></tr>
+  <tr><td><code>GET /ngsi-ld/ex/v1/temporal/timepoint/entities</code></td><td>queryEntityTimepoint</td><td><code>GET /entities</code></td></tr>
+  <tr><td><code>POST /ngsi-ld/ex/v1/temporal/timepoint/entityOperations/query</code></td><td>queryEntityTimepoint</td><td><code>POST /entityOperations/query</code></td></tr>
 </table>
 </div>
+
+<p>Timepoint is under <code>/ngsi-ld/ex/v1</code>, where coraine serves what the NGSI-LD API does not have. Up to coraine 0.10.0 it was under <code>/ngsi-ld/v1</code> (<code>/ngsi-ld/v1/temporal/timepoint/...</code>); 0.11.0 still answers that path, deprecated, and the release after answers it with an error that names the <code>/ngsi-ld/ex/v1</code> one.</p>
 
 <h2 id="timeat">timeAt</h2>
 <p>Mandatory: a missing or invalid <code>timeAt</code> is a 400 BadRequestData.</p>

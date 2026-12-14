@@ -1216,7 +1216,7 @@ export class Connect {
       label = t('Live · {how}', { how });
       const sub = t('Subscription {id}', { id: st.subscription });
       title = st.mode === 'ws'
-        ? [t("Changes arrive over the broker's WebSocket transport (GET /ngsi-ld/v1/ws)."), sub].join('\n')
+        ? [t("Changes arrive over the broker's WebSocket transport."), sub].join('\n')
         : [t('Changes arrive as HTTP notifications to the c³ backend.'), sub, t('Why not the WebSocket: {why}', { why: st.why })].join('\n');
     } else if (ok) {
       label = t('Live · {how}', { how });
