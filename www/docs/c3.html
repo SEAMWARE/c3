@@ -552,7 +552,7 @@ entities - an AssetChannel (coraine's <a href="https://github.com/SEAMWARE/corai
       <li><b>read every</b> - the poll interval, an ISO 8601 duration (<code>PT2S</code>); none: 10 s.</li>
     </ul></li>
   <li><b>Start</b> - c³ writes the <code>aas</code> member of the broker's <code>bridges.json</code>: the server, and an
-  <code>assetChannels</code> entry per AssetChannel. <code>GET /ngsi-ld/v1/assetChannels</code> of the broker says how
+  <code>assetChannels</code> entry per AssetChannel. <code>GET /ngsi-ld/ex/v1/assetChannels</code> of the broker says how
   each one does - <code>dormant</code> with why (a 401: the Authorization) or <code>available</code>, the entities
   written.</li>
   <li>Not yet: an Operation is a service of its entity only through a Service Registration of one's own (endpoint
@@ -680,7 +680,7 @@ HTTP</b> says how the changes arrive:</p>
 <ul>
   <li><b>The broker's WebSocket transport</b> (<code>coraine --transports ws</code>,
   <a href="#docs/websocket">WebSocket</a>) - tried first when the broker's configuration lists <code>ws</code> (its
-  admin API), or it has no admin API to say and has not refused it before: the backend opens <code>/ngsi-ld/v1/ws</code>, creates one
+  admin API), or it has no admin API to say and has not refused it before: the backend opens <code>/ngsi-ld/ex/v1/ws</code> (<code>/ngsi-ld/v1/ws</code> on a broker before coraine 0.11.0, which does not upgrade the new path - kept for c³'s run), creates one
   subscription over it, and the notifications come back on the same socket. The broker deletes the subscription when
   the socket closes, also when c³ is killed.</li>
   <li><b>An HTTP subscription</b> notifying the backend (<code>http://127.0.0.1:&lt;port&gt;/api/notify/&lt;session&gt;</code>)

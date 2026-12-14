@@ -49,13 +49,14 @@ belongs to the broker (a Channel, from the bridge configuration file); the plugi
   id. Exact, as the wire spells it: a sample finds its Channel by <code>(alias, endpoint)</code>.</td></tr>
   <tr><td>Channel</td><td>this endpoint &#8596; this attribute of this entity, this direction. Made by the broker from
   the <code>ngsild</code> section of the plugin's member of the <code>--bridgeConfig</code> file, shown on
-  <code>GET /ngsi-ld/v1/channels</code>. A Channel the plugin refuses stays, <code>dormant</code>, with the reason.</td></tr>
+  <code>GET /ngsi-ld/ex/v1/channels</code>. A Channel the plugin refuses stays, <code>dormant</code>, with the reason.</td></tr>
   <tr><td>DataChannel</td><td>one endpoint whose samples are records (a row: one JSON object, one member per column),
-  each made into entities by the broker's mapping - inbound, <code>GET /ngsi-ld/v1/dataChannels</code>. The plugin's
+  each made into entities by the broker's mapping - inbound, <code>GET /ngsi-ld/ex/v1/dataChannels</code>. The plugin's
   side is the same <code>sampleIn</code>, one record a call. <a href="#docs/ckan-bridge">The CKAN bridge</a> is one.</td></tr>
-  <tr><td>Bridge</td><td>one transport instance - one connection, one server - on <code>GET /ngsi-ld/v1/bridges</code>.
+  <tr><td>Bridge</td><td>one transport instance - one connection, one server - on <code>GET /ngsi-ld/ex/v1/bridges</code>.
   <code>--bridges &lt;alias&gt;</code> loads the plugin; nothing loads one at runtime or from the configuration.</td></tr>
 </table>
+<p>The Bridges, Channels (and their goals) and DataChannels are under <code>/ngsi-ld/ex/v1</code>, where coraine serves what the NGSI-LD API does not have. Up to coraine 0.10.0 they were under <code>/ngsi-ld/v1</code> (<code>/ngsi-ld/v1/bridges, /ngsi-ld/v1/channels, ...</code>); 0.11.0 still answers those paths, deprecated, and the release after answers them with an error that names the <code>/ngsi-ld/ex/v1</code> one.</p>
 <p>The broker does the NGSI-LD work: a sample becomes an attribute write (<code>observedAt</code> = the sample's
 time), with its notifications and its temporal event. A value that came in from a transport is never published back
 out of it; keeping its own writes from coming back in as samples is the plugin's job. The concepts and the
@@ -202,7 +203,7 @@ client) fills in only what it needs, and a broker built without a feature leaves
   thread inside <code>publish</code> or the add call may be waiting for - the template's poller releases its mutex
   first.</li>
   <li><b>Refusing a channel.</b> Say why through <code>channelStatusIn</code> before the add call returns
-  <code>BRIDGE_BAD_INPUT</code> or <code>BRIDGE_UNSUPPORTED</code>: <code>GET /ngsi-ld/v1/channels</code> then shows the
+  <code>BRIDGE_BAD_INPUT</code> or <code>BRIDGE_UNSUPPORTED</code>: <code>GET /ngsi-ld/ex/v1/channels</code> then shows the
   plugin's reason; without it, the broker's own words. The reason is shown over the API - never a credential in it.</li>
 </ul>
 

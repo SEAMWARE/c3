@@ -133,7 +133,7 @@
   "Change the subscription {id}?": "¿Cambiar la suscripción {id}?",
   "Change {id}?": "¿Cambiar {id}?",
   "Changes arrive as HTTP notifications to the c³ backend.": "Los cambios llegan como notificaciones HTTP al backend de c³.",
-  "Changes arrive over the broker's WebSocket transport (GET /ngsi-ld/v1/ws).": "Los cambios llegan por el transporte WebSocket del broker (GET /ngsi-ld/v1/ws).",
+  "Changes arrive over the broker's WebSocket transport.": "Los cambios llegan por el transporte WebSocket del broker.",
   "Channels": "Canales",
   "Checking it with the service…": "Comprobándolo con el servicio…",
   "Choose the broker to migrate into.": "Elige el broker al que migrar.",

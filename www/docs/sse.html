@@ -118,7 +118,7 @@ stream is the response to the create, so it is authorized as the create is
 <table class="gtable">
   <tr><th></th><th><a href="#docs/websocket">WebSocket</a> (<code>ws.so</code>)</th><th>Server-Sent Events</th></tr>
   <tr><td>carries</td><td>the whole API, both ways</td><td>one subscription's notifications, broker to client</td></tr>
-  <tr><td>the connection</td><td><code>GET /ngsi-ld/v1/ws</code>, <code>Upgrade: websocket</code></td><td>the <code>POST</code> that creates the subscription; its <code>201</code> is the stream</td></tr>
+  <tr><td>the connection</td><td><code>GET /ngsi-ld/ex/v1/ws</code>, <code>Upgrade: websocket</code></td><td>the <code>POST</code> that creates the subscription; its <code>201</code> is the stream</td></tr>
   <tr><td>subscriptions per connection</td><td>any number, made over it</td><td>one - the one the <code>POST</code> made</td></tr>
   <tr><td>the endpoint</td><td><code>urn:ngsi-ld:self</code>, or the connection's id (both stored as the id)</td><td><code>urn:ngsi-ld:self</code></td></tr>
   <tr><td>the subscription lives</td><td>as long as the connection</td><td>as long as the stream</td></tr>

@@ -57,7 +57,7 @@ bridge is one connection, to the server its configuration names; each channel is
   libmosquitto reconnects by itself, and subscribes to every inbound topic again.</td></tr>
   <tr><td>A topic</td><td>exact: no <code>+</code> or <code>#</code> wildcard, as an arriving message finds its
   channel by its topic. A wildcard channel is refused and shows as <code>dormant</code> in
-  <code>GET /ngsi-ld/v1/channels</code>, with the reason.</td></tr>
+  <code>GET /ngsi-ld/ex/v1/channels</code>, with the reason.</td></tr>
   <tr><td><code>channelInfo</code></td><td>the keys of a subscription's <code>notifierInfo</code>:
   <code>MQTT-QoS</code> (<code>0</code>, <code>1</code>, <code>2</code>). An unknown key refuses the channel.</td></tr>
   <tr><td>A payload</td><td>one that parses as JSON is the value as it is (<code>42.5</code>,

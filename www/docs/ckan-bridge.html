@@ -15,7 +15,7 @@ make a <code>location</code>, which one names another entity - is the DataChanne
 <p>A Channel ties one endpoint to one attribute of one entity. A <b>DataChannel</b> ties one endpoint to the entities
 its records make: each record (a row - one JSON object, one member per column) becomes one or more entities, the id
 taken from a column. It names no entity and claims no attribute, and has its own listing,
-<code>GET /ngsi-ld/v1/dataChannels</code> (and <code>/{id}</code>, the id
+<code>GET /ngsi-ld/ex/v1/dataChannels</code> (and <code>/{id}</code>, the id
 <code>urn:ngsi-ld:DataChannel:ckan:&lt;resource id&gt;</code>). DataChannels are the broker's feature
 <code>COR_FEATURE_DATA_CHANNELS</code>; without it, a <code>dataChannels</code> section is warned about and ignored and
 <code>GET /dataChannels</code> answers <code>501</code>.</p>
@@ -46,7 +46,7 @@ row a <code>BikeStation</code>, with a Relationship to a <code>District</code> m
               "attributes": { "name": { "column": "District" } } } ] } } } } }</pre>
 <pre>coraine --database corDB --bridges ckan --bridgeConfig bridges.json
 curl 'http://localhost:1026/ngsi-ld/v1/entities?type=BikeStation&amp;limit=1'
-curl http://localhost:1026/ngsi-ld/v1/dataChannels</pre>
+curl http://localhost:1026/ngsi-ld/ex/v1/dataChannels</pre>
 <p>Read on 2026-10-09, the resource had 572 rows: 572 <code>BikeStation</code>s and 13 <code>District</code>s.</p>
 
 <h2 id="once">Mode once</h2>
@@ -66,7 +66,7 @@ the same rows leave the same entities. A row deleted at the source leaves its en
   reason as its <code>statusReason</code> - <code>the portal answered 404 - Not Found Error: Not found: Resource "..."
   was not found.</code></td></tr>
   <tr><td>The API key</td><td>sent as the <code>Authorization</code> header, and nowhere else - not in a log line, not on
-  <code>GET /ngsi-ld/v1/dataChannels</code></td></tr>
+  <code>GET /ngsi-ld/ex/v1/dataChannels</code></td></tr>
 </table>
 <p><code>poll</code> (follow the dataset's activity stream, then read the new rows) and <code>push</code> (a webhook)
 are reserved mode names; a DataChannel naming one is refused with <code>mode 'poll' is not built yet - 'once' is</code>.
@@ -102,7 +102,7 @@ resource.</p>
 or for a row whose value there is not a date-time, the row has no time and its attributes no <code>observedAt</code>
 (a value that is not a date-time is warned about once per read). An API key in <code>channelInfo</code>
 (<code>apiKey</code>, <code>Authorization</code>) is refused - <code>channelInfo</code> is shown on
-<code>GET /ngsi-ld/v1/dataChannels</code> - and so is any other key; the DataChannel is then dormant and says why.</p>
+<code>GET /ngsi-ld/ex/v1/dataChannels</code> - and so is any other key; the DataChannel is then dormant and says why.</p>
 
 <h3 id="mapping"><code>dataChannels</code> - the mapping</h3>
 <p>The member's name is the endpoint: the resource id, a UUID or a DataStore alias (letters, digits, <code>.</code>,
@@ -138,7 +138,7 @@ the read goes on. The full mapping - <code>scope</code>, <code>otherColumns</cod
 coraine's <a href="https://github.com/SEAMWARE/coraine/blob/main/doc/bridge-channels.md#datachannels" target="_blank" rel="noopener">DataChannels</a>.</p>
 
 <h2 id="status">What a DataChannel shows</h2>
-<p><code>GET /ngsi-ld/v1/dataChannels</code> lists each one with its bridge, its endpoint, its <code>channelInfo</code>,
+<p><code>GET /ngsi-ld/ex/v1/dataChannels</code> lists each one with its bridge, its endpoint, its <code>channelInfo</code>,
 the mapping as the file wrote it (<code>recordEntities</code>), <code>status</code> and <code>statusReason</code>, and the
 counters <code>recordsIn</code> (rows that wrote an entity), <code>recordsRefused</code> and
 <code>entitiesWritten</code>. The reason a resource is not read reaches <code>statusReason</code> through

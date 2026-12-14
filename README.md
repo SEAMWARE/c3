@@ -558,7 +558,8 @@ attribute panel of the selected entity follows. Nothing is reloaded.
 - **How the notifications arrive** - the backend holds the broker side; the page has one WebSocket to
   the backend, `GET /api/live`:
   - **(a) the broker's WebSocket transport** ([coraine's doc/websocket.md](https://github.com/SEAMWARE/coraine/blob/main/doc/websocket.md),
-    `coraine --transports ws`): the backend opens `GET /ngsi-ld/v1/ws` on the broker, creates the
+    `coraine --transports ws`): the backend opens `GET /ngsi-ld/ex/v1/ws` on the broker (`/ngsi-ld/v1/ws` on a broker
+    before coraine 0.11.0, which does not upgrade the new path - kept for c³'s run), creates the
     subscription over it (`POST /ngsi-ld/v1/subscriptions` in a message's `metadata`, the endpoint the
     connection's name, `urn:ngsi-ld:WebSocket:<n>`) and the notifications come back on the same
     socket. The broker needs to reach nothing, and it deletes the subscription itself when the socket
@@ -567,8 +568,8 @@ attribute panel of the selected entity follows. Nothing is reloaded.
   - **(b) an HTTP subscription** whose endpoint is the backend,
     `http://127.0.0.1:<port>/api/notify/<session>` (a random 128-bit session id): any NGSI-LD
     broker, as long as it can reach the backend - a broker on the same machine. Used when the broker's
-    configuration has no `ws`, or the broker does not upgrade `GET /ngsi-ld/v1/ws` (without the transport it
-    answers 404). A refusal is kept for c³'s run - the broker is not asked again, nor for `/admin/config` when it
+    configuration has no `ws`, or the broker upgrades neither `GET /ngsi-ld/ex/v1/ws` nor `/ngsi-ld/v1/ws` (without
+    the transport it answers 404). A refusal is kept for c³'s run - the broker is not asked again, nor for `/admin/config` when it
     has no admin API: each a line in the broker's log, once.
 
   **Live · WebSocket** / **Live · HTTP** next to the counts says which; its tooltip gives the

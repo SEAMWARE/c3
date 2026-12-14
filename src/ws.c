@@ -5,7 +5,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // WebSocket (RFC 6455), both ends c3 needs: the client end, to a broker's WebSocket transport
-// (GET /ngsi-ld/v1/ws), and the server end, for the page (GET /api/live, handed over by corHttpUpgrade).
+// (GET /ngsi-ld/ex/v1/ws, /ngsi-ld/v1/ws before coraine 0.11), and the server end, for the page (GET /api/live, handed over by corHttpUpgrade).
 //
 // One thread reads a connection (blocking reads); any thread writes, one message at a time under the
 // connection's write lock. Text messages only; a fragmented message is put together; a ping is answered,

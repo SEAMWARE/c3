@@ -14,7 +14,7 @@
 // entityDeleted, attributeCreated/Updated/Deleted), normalized. Two ways to get its notifications:
 //
 //   (a) the broker's WebSocket transport (coraine --transports ws): the backend opens a WebSocket to
-//       GET /ngsi-ld/v1/ws, creates the subscription over it, and the notifications come back on the
+//       GET /ngsi-ld/ex/v1/ws (coraine 0.11 on; /ngsi-ld/v1/ws before it), creates the subscription over it, and the notifications come back on the
 //       same socket. The broker deletes the subscription itself when the socket closes - also when
 //       c3 dies.
 //   (b) any other broker: an ordinary HTTP subscription whose endpoint is this backend,
@@ -27,7 +27,7 @@
 // each message's metadata.
 //
 // (a) is tried first - when the broker's configuration (GET /admin/config) lists the ws transport, or it has
-// no admin API to say; a broker that does not upgrade GET /ngsi-ld/v1/ws gets (b), and is not asked again
+// no admin API to say; a broker that upgrades neither GET /ngsi-ld/ex/v1/ws nor /ngsi-ld/v1/ws gets (b), and is not asked again
 // in this run (no admin API: that one 404 too, once). Whichever it is, each
 // notification goes to the page as {"op": "notify", "broker", "message": {"body": <Notification>}}.
 //
@@ -831,14 +831,17 @@ static void bwsClose(Live* s)
 // -----------------------------------------------------------------------------
 //
 // Known - what a broker said it lacks, kept for the run: no admin API (GET /admin/config not served), no
-// WebSocket transport (GET /ngsi-ld/v1/ws not upgraded) - each asked once, not on every watch: a refused
-// request is a line in the broker's log
+// WebSocket transport (neither GET /ngsi-ld/ex/v1/ws nor /ngsi-ld/v1/ws upgraded), the WebSocket at the old path
+// (a broker before coraine 0.11: /ngsi-ld/v1/ws, not /ngsi-ld/ex/v1/ws) - each asked once, not on every watch: a
+// refused request is a line in the broker's log
 //
 static pthread_mutex_t knownLock = PTHREAD_MUTEX_INITIALIZER;
 static char            noAdmin[64][512];
 static int             noAdminN  = 0;
 static char            noWs[64][512];
 static int             noWsN     = 0;
+static char            oldWs[64][512];
+static int             oldWsN    = 0;
 
 static bool knownHas(char (*list)[512], int n, const char* broker)
 {
@@ -941,14 +944,27 @@ static bool bwsOpen(Live* s)
   char            err[400];
   CorRestKeyValue own[17];                       // a gateway in front of the broker may want them on the upgrade
   int             ownN = credsHeaders(s->broker, own, 17);
-  int             r    = wsConnect(&s->bws, s->broker, "/ngsi-ld/v1/ws", own, ownN, LIVE_CONNECT_MS, &status, err, sizeof(err));
+  bool            old  = knownHas(oldWs, oldWsN, s->broker);
+  int             r    = wsConnect(&s->bws, s->broker, old ? "/ngsi-ld/v1/ws" : "/ngsi-ld/ex/v1/ws", own, ownN, LIVE_CONNECT_MS, &status, err, sizeof(err));
+
+  //
+  // coraine 0.11 serves its WebSocket at /ngsi-ld/ex/v1/ws (the non-ETSI routes under ex/), the brokers before
+  // it at /ngsi-ld/v1/ws: a broker that does not upgrade the new path is asked at the old one - and there from
+  // then on, when it upgrades it
+  //
+  if ((r == -2) && (old == false))
+  {
+    r = wsConnect(&s->bws, s->broker, "/ngsi-ld/v1/ws", own, ownN, LIVE_CONNECT_MS, &status, err, sizeof(err));
+    if (r == 0)
+      knownAdd(oldWs, &oldWsN, s->broker);
+  }
 
   credsHeadersFree(own, ownN);
 
   if (r == -2)
   {
     knownAdd(noWs, &noWsN, s->broker);
-    snprintf(s->why, sizeof(s->why), "the broker answered GET /ngsi-ld/v1/ws (Upgrade: websocket) with %d - it has no WebSocket transport (coraine --transports ws)", status);
+    snprintf(s->why, sizeof(s->why), "the broker answered GET /ngsi-ld/ex/v1/ws and /ngsi-ld/v1/ws (Upgrade: websocket) with %d - it has no WebSocket transport (coraine --transports ws)", status);
     return false;
   }
 
