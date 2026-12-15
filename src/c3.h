@@ -25,7 +25,7 @@
 //
 // C3_VERSION -
 //
-#define C3_VERSION "0.10.0"
+#define C3_VERSION "0.11.0"
 
 
 
