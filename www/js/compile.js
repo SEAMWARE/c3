@@ -1132,10 +1132,13 @@ export class Compile {
   }
 
   //
-  // start - POST /api/builds with the name the command showed
+  // start - POST /api/builds with the name the command shows. The command of the choice as it is now first: a change
+  // fetches its command 120 ms later, and a Build in between took the earlier choice's name (pgo-... for a Release)
   //
   async start() {
-    if (!this.plan) return;
+    clearTimeout(this.cmdTimer);
+    await this.command();
+    if (!this.plan || $('cp-build').disabled) return;
     const b = this.body();
     b.name = this.plan.name;
     $('cp-build').disabled = true;
