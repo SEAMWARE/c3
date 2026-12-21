@@ -435,7 +435,7 @@ issued goes with its chain: the server's certificate first, then the intermediat
 </table>
 <p>The base URL other hosts reach this broker at. It is not checked or parsed: it is written, as it is, into what the
 broker hands out for others to call back - the <code>Link</code> header of a forwarded request, the notification
-endpoint of the subscriptions it makes at Context Sources (distributed subscriptions, § 5.8.1.4), and the URLs of the
+endpoint of the subscriptions it makes at Context Sources (distributed subscriptions, § 10.5.2.4), and the URLs of the
 <code>@context</code> documents it hosts (the default user context of <code>--defaultUserContext</code> among
 them).</p>
 <p>Without it the broker picks an IPv4 address of its own interfaces: an interface that is up, has a carrier, is not
@@ -754,7 +754,7 @@ measurements, and as a way out. Metrics: <code>ngsild_requests_inline_total</cod
 </table>
 <p>After a notification to an endpoint fails, how long, in milliseconds, the subscription sends nothing more to it:
 the notifications in that window are dropped, not sent and not queued. It is the default for a subscription or a
-context source subscription that does not give <code>notification.endpoint.cooldown</code> itself (§ 5.2.15), and
+context source subscription that does not give <code>notification.endpoint.cooldown</code> itself (§ 5.2.6.6.1), and
 applies to change-driven and periodic notifications alike. 0 leaves a subscription with no cooldown of its own without
 any. A registration's forwards are not affected: they cool down only by the registration's own
 <code>management.cooldown</code>.</p>
@@ -897,7 +897,7 @@ curl localhost:1026/ngsi-ld/v1/entities/urn:ngsi-ld:Room:1
   <tr><th>Plugin</th><td>core</td></tr>
 </table>
 <p>A JSON file whose content <code>GET /ngsi-ld/v1/info/sourceIdentity</code> renders as
-<code>contextSourceExtras</code> (NGSI-LD § 5.2.40), verbatim: it is never expanded as JSON-LD. Read once, at start.
+<code>contextSourceExtras</code> (NGSI-LD § 5.2.6.5.6), verbatim: it is never expanded as JSON-LD. Read once, at start.
 Any JSON value is accepted.</p>
 <p>The default file is the one the installation writes (version, git SHA and build time of the build); when it is
 missing, nothing is rendered and there is no error. A file named with the option must be there and valid - refused at
@@ -1011,7 +1011,7 @@ href="#docs/administration/entitymaps">EntityMaps</a>.</p>
 </table>
 <p>Turns forwarding on. With it, every entity operation is matched against the registrations and forwarded to the
 Context Sources that match; <code>GET /types</code> and <code>/attributes</code> are forwarded too; a subscription
-whose entities a registration covers is also created on that source (§ 5.8.1.4), with this broker's advertised
+whose entities a registration covers is also created on that source (§ 10.5.2.4), with this broker's advertised
 endpoint as the callback. These subordinate subscriptions follow the registrations (§ 10.5.2.4): one is created when a
 matching registration is created, or PATCHed so that it matches; PATCHed at the source when a registration's change
 narrows its entities differently; deleted when the registration is deleted, or PATCHed so that it no longer matches -
@@ -1034,7 +1034,7 @@ thread).</p>
   <tr><th>Plugin</th><td>core</td></tr>
 </table>
 <p>How long the broker waits for the answer to a request it forwards to a Context Source whose registration has no
-<code>timeout</code> of its own (§ 5.2.34 - a registration's <code>timeout</code> wins). The forwards of one query run
+<code>timeout</code> of its own (§ 5.2.6.6.6 - a registration's <code>timeout</code> wins). The forwards of one query run
 in parallel and wait together, for the longest <code>timeout</code> among their registrations, or this value when none
 has one. A source that does not answer in time is left out of the answer, which says so in an
 <code>NGSILD-Warning</code> header. It is also the default of any other outgoing HTTP request that sets no timeout of
@@ -1051,7 +1051,7 @@ its own. Not covered: notifications (10 s, or the subscription's <code>endpoint.
   <tr><th>Values</th><td>a name, unique per broker</td></tr>
   <tr><th>Plugin</th><td>core</td></tr>
 </table>
-<p>The broker's <code>contextSourceAlias</code> (§ 5.7.5): the name it adds to the <code>Via</code> header of every
+<p>The broker's <code>contextSourceAlias</code> (§ 5.2.6.5.6): the name it adds to the <code>Via</code> header of every
 request it forwards, and finds in the <code>Via</code> header of a request that has already passed through it. It is
 also the <code>contextSourceAlias</code> on <code>GET /ngsi-ld/v1/info/sourceIdentity</code> and the end of its
 <code>id</code> (<code>urn:ngsi-ld:ContextSource:&lt;alias&gt;</code>). With an <code>NGSILD-Tenant</code> it is
@@ -1367,7 +1367,7 @@ href="#docs/performance/history">Performance</a>).</p>
 <code>snapshotTemporalQueries</code>. By default inside the request: the <code>201 Created</code> comes once the
 capture is done, and the Snapshot's <code>snapshotStatus</code> is final (<code>success</code>, <code>partial</code>,
 <code>empty</code> or <code>failure</code>). With <code>--asyncSnapshot</code> the capture runs on a thread of its own
-(§ 5.16.1.4: "executed in the background"): the <code>201</code> comes at once, the Snapshot reads
+(§ 16.2.4: "executed in the background"): the <code>201</code> comes at once, the Snapshot reads
 <code>"snapshotStatus": "preparing"</code> until the capture is done, and the SnapshotNotification is sent from that
 thread. The <code>201</code> has no body either way. Any <code>--database</code>.</p>
 <pre>coraine --database corDB --asyncSnapshot</pre>
@@ -1544,7 +1544,7 @@ E: ... mongoc: 'coraine' is the reserved global database name (used for JSON-LD 
   <tr><th>Values</th><td>a MongoDB database name, not that of <code>--dbName</code></td></tr>
   <tr><th>Plugin</th><td>mongoc</td></tr>
 </table>
-<p>The database for what belongs to no tenant: the JSON-LD @contexts the broker hosts (§ 5.13, collection
+<p>The database for what belongs to no tenant: the JSON-LD @contexts the broker hosts (§ 13, collection
 <code>contexts</code>). Kept apart from <code>--dbName</code> so that it outlives tenants and is not taken for one.
 Brokers that share one MongoDB and should not share their hosted @contexts each need their own.</p>
 

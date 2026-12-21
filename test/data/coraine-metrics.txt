@@ -100,19 +100,19 @@ ngsild_registration_query_total 0
 # HELP ngsild_registration_delete_total CSource registration delete
 # TYPE ngsild_registration_delete_total counter
 ngsild_registration_delete_total 0
-# HELP ngsild_csr_sub_create_total CSR subscription create (§ 5.11)
+# HELP ngsild_csr_sub_create_total CSR subscription create (§ 12.4)
 # TYPE ngsild_csr_sub_create_total counter
 ngsild_csr_sub_create_total 0
-# HELP ngsild_csr_sub_update_total CSR subscription update (§ 5.11)
+# HELP ngsild_csr_sub_update_total CSR subscription update (§ 12.4)
 # TYPE ngsild_csr_sub_update_total counter
 ngsild_csr_sub_update_total 0
-# HELP ngsild_csr_sub_retrieve_total CSR subscription retrieve (§ 5.11)
+# HELP ngsild_csr_sub_retrieve_total CSR subscription retrieve (§ 12.4)
 # TYPE ngsild_csr_sub_retrieve_total counter
 ngsild_csr_sub_retrieve_total 0
-# HELP ngsild_csr_sub_query_total CSR subscription query (§ 5.11)
+# HELP ngsild_csr_sub_query_total CSR subscription query (§ 12.4)
 # TYPE ngsild_csr_sub_query_total counter
 ngsild_csr_sub_query_total 0
-# HELP ngsild_csr_sub_delete_total CSR subscription delete (§ 5.11)
+# HELP ngsild_csr_sub_delete_total CSR subscription delete (§ 12.4)
 # TYPE ngsild_csr_sub_delete_total counter
 ngsild_csr_sub_delete_total 0
 # HELP ngsild_errors_4xx_total Responses with 4xx status code (client-side error)
@@ -127,7 +127,7 @@ ngsild_notifications_sent_total 5
 # HELP ngsild_notifications_failed_total Entity-subscription notifications that failed (non-2xx or no reply)
 # TYPE ngsild_notifications_failed_total counter
 ngsild_notifications_failed_total 0
-# HELP ngsild_csource_notifications_sent_total CSR-subscription notifications POSTed (§ 5.11)
+# HELP ngsild_csource_notifications_sent_total CSR-subscription notifications POSTed (§ 12.4.7)
 # TYPE ngsild_csource_notifications_sent_total counter
 ngsild_csource_notifications_sent_total 0
 # HELP ngsild_csource_notifications_failed_total CSR-subscription notifications that failed

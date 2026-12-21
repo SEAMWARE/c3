@@ -142,7 +142,7 @@ bool ldCheckSubscription(CorNode* subP, LdOp op, bool merged, LdFormat* notifFor
 bool ldCheckRegistration(CorNode* regP, LdOp op, bool merged, CorAlloc* faP);</pre>
 <p>Smaller ones - <code>ldCheckGeo</code>, <code>ldCheckDateTime</code>, <code>ldCheckUri</code>,
 <code>ldRegexValid</code> - are called by these and by the service routines. A check takes the expanded, normalized tree and the operation (<code>LdOp</code>, one bit per NGSI-LD operation,
-§ 4.20); an update passes what is stored. It answers <code>true</code>, or <code>false</code> with the error
+§ 9.2); an update passes what is stored. It answers <code>true</code>, or <code>false</code> with the error
 already raised:</p>
 <pre>ldError(400, LD_ERROR_BAD_REQUEST_DATA, "Invalid Array Entry", "entity id is missing or not a string");
 return false;</pre>
@@ -178,12 +178,12 @@ render hook applies them to the response tree, in this order:</p>
   <tr><td>ldEntityToApi</td><td>storage form to API form (skipped for a route that sets <code>corNgsild.rawResponse</code>)</td></tr>
   <tr><td>ldLangReduce</td><td>a LanguageProperty reduced to one language, <code>?lang=</code> - Accept-Language syntax (§ 7.2.7, RFC 9110 § 12.5.4): ranges best quality value first, <code>q=0</code> not acceptable; per range the key with that tag (case-insensitive), else a key the range is a prefix of (RFC 4647); <code>*</code> or no match the default (<code>@none</code>, then <code>en</code>, then the first key)</td></tr>
   <tr><td>ldRender</td><td><code>ldToConcise</code>, <code>ldToSimplified</code></td></tr>
-  <tr><td>ldToTemporalValues, ldToAggregatedValues</td><td>the temporal representations (§ 4.5.8, § 4.5.20)</td></tr>
+  <tr><td>ldToTemporalValues, ldToAggregatedValues</td><td>the temporal representations (§ 5.3.2.6, § 5.3.2.7)</td></tr>
   <tr><td>ldToGeoJson</td><td><code>application/geo+json</code></td></tr>
   <tr><td>compaction</td><td><code>corLdCompactTreeWith</code> the response's context - the request's, else the default user context, else the core</td></tr>
 </table>
 <p>Projection (<code>ldPickOmit</code>, <code>LdProj.h</code> - <code>pick</code>/<code>omit</code> with linked-entity
-nesting, § 4.21), pagination Link headers (<code>ldPagination</code>) and the backwards-compatible output of
+nesting, § 7.3.2), pagination Link headers (<code>ldPagination</code>) and the backwards-compatible output of
 <code>ldConformanceDowngrade</code> are called by the service routines. <code>ldBinCodec</code> is what the cor
 format needs to know of NGSI-LD: a core term's name travels as its <code>CorTerm</code> id, an Attribute's type
 as its <code>LdAttrType</code> (<a href="#docs/cor-protocol">The cor format and cor://</a>).</p>
@@ -193,10 +193,10 @@ as its <code>LdAttrType</code> (<a href="#docs/cor-protocol">The cor format and 
 <table class="g-opts">
   <tr><th>Language</th><th>Parse</th><th>Match</th></tr>
   <tr><td>q</td><td><code>LdQNode* ldQParse(const char* q, CorAlloc* kaP)</code> - NULL with the error raised; <code>ldQParseStored</code> for a q read back from storage</td><td><code>ldEntityMatchQ(entityP, node)</code>; <code>ldEntityMatchQEx</code> with a fetcher for linked-entity sub-queries</td></tr>
-  <tr><td>type (§ 4.17)</td><td><code>ldTypeExprParse</code> - OR of AND groups; brackets only around an OR element, checked against the grammar (§ 7.2.2) before the split - malformed, or an empty type, is a 400</td><td><code>ldEntityMatchType</code></td></tr>
+  <tr><td>type (§ 7.2.2)</td><td><code>ldTypeExprParse</code> - OR of AND groups; brackets only around an OR element, checked against the grammar (§ 7.2.2) before the split - malformed, or an empty type, is a 400</td><td><code>ldEntityMatchType</code></td></tr>
   <tr><td>scopeQ</td><td><code>ldScopeExprParse</code></td><td><code>ldEntityMatchScope</code>, <code>ldScopePatternMatch</code></td></tr>
   <tr><td>georel</td><td><code>ldGeoRelParse</code></td><td>the broker's <code>LdGeoMatchFunc</code> - the library carries no geometry engine</td></tr>
-  <tr><td>orderBy (§ 4.23)</td><td>into <code>corNgsild.orderByV</code>; outside the local scope a 400 <code>BadRequestData</code> (§ 10.4.3.4), unless <code>ldOrderDistributed</code> (<a href="#docs/options/orderDistributed">--orderDistributed</a>); <code>collation=</code> a well-formed BCP 47 tag, else a 400</td><td><code>ldOrderSort</code>, sorts an entity array in place - strings by ICU's collator in a <code>COR_WITH_ICU=1</code> build, else by corBase's <code>corCollate</code> (<a href="#docs/lib-corbase">corBase</a>)</td></tr>
+  <tr><td>orderBy (§ 7.6)</td><td>into <code>corNgsild.orderByV</code>; outside the local scope a 400 <code>BadRequestData</code> (§ 10.4.3.4), unless <code>ldOrderDistributed</code> (<a href="#docs/options/orderDistributed">--orderDistributed</a>); <code>collation=</code> a well-formed BCP 47 tag, else a 400</td><td><code>ldOrderSort</code>, sorts an entity array in place - strings by ICU's collator in a <code>COR_WITH_ICU=1</code> build, else by corBase's <code>corCollate</code> (<a href="#docs/lib-corbase">corBase</a>)</td></tr>
 </table>
 <p>In a q, the name after an attribute path's last dot may be a member of the attribute - <code>observedAt</code>,
 <code>valueType</code>, <code>objectType</code>, <code>unitCode</code> - compared itself (<code>LdQTerm.memberLeaf</code>);
@@ -206,7 +206,7 @@ gives the part it can evaluate (no linked-entity terms), <code>ldQAttrs</code> e
 <code>ldQRender</code> / <code>ldQRenderStored</code> a q back to a string, compacted for a response or expanded for
 storage. <code>ldExpandParams</code> expands the names of the vocabulary-bearing URL parameters (type, pick, omit,
 attrs, geoproperty, ...) once the request's <code>@context</code> is known, <code>ldQueryBodyToParams</code> reads a
-§ 5.2.23 Query body into the same fields.</p>
+§ 5.2.6.5.1 Query body into the same fields.</p>
 <p>An <b>EntityMap</b> (<code>LdEntityMap.h</code>, <code>ldEntityMap.h</code>) freezes the result set of a query -
 which entity ids, from which sources - so later pages come from it; all maps of the broker together are capped by
 <code>ldEntityMapMaxBytes</code> (<a href="#docs/options/entityMapMemory">--entityMapMemory</a>). A
@@ -228,7 +228,7 @@ int             ldSubCacheCandidates(LdSubCache* cacheP, const char* entityId, C
   <tr><td>locking</td><td>a read-write lock the CALLER takes (<code>ldSubCacheRdLock</code>, <code>ldSubCacheWrLock</code>, <code>ldSubCacheUnlock</code>): readers for a walk, writers for a change. An item used across a notification send is pinned (<code>ldSubCacheItemPin</code>/<code>Unpin</code>); a removed pinned item waits on a retired list</td></tr>
   <tr><td>lock order</td><td>the registration cache's lock before the subscription cache's - never the other way</td></tr>
   <tr><td>the candidate index</td><td>4096 buckets: a subscription whose every selector names an id or a type is under those keys, any other is always a candidate. <code>ldSubCacheCandidates</code> gives the ones a write of this entity could notify, in the order they were added</td></tr>
-  <tr><td>triggers</td><td><code>LD_TRIGGER_*</code> bits; the default is <code>attributeCreated</code> + <code>attributeUpdated</code> (§ 5.2.12)</td></tr>
+  <tr><td>triggers</td><td><code>LD_TRIGGER_*</code> bits; the default is <code>attributeCreated</code> + <code>attributeUpdated</code> (§ 5.2.6.5.2)</td></tr>
 </table>
 <p>Subscriptions with <code>timeInterval</code> are in their own cache (<code>LdPernotCache.h</code>), which no write
 walks; <code>ldPernotLoopStart</code> runs them on the periodic loop through the broker's query callback. A
@@ -274,7 +274,7 @@ subscriptions, throttling, the periodic CSR notifications and the reaper of vola
 <p>Each tenant also has an <code>LdRegCache</code> (<code>ldRegCacheCreate()</code>): its Context Source
 Registrations, each parsed once into its RegistrationInfo (entity ids, id patterns, types, property and
 relationship names), its <code>LdRegMode</code> (inclusive, exclusive, redirect, auxiliary), the operations it
-supports (<code>LdOp</code> bits; a § 4.20 group name is its member bits), its counters.</p>
+supports (<code>LdOp</code> bits; a § 9.2 group name is its member bits), its counters.</p>
 <pre>int  ldRegCacheMatchForRetrieve(LdRegCache* cacheP, const char* entityId, char** entityTypeV,
                                 LdRegMode modeFilter, LdRegCacheItem*** matchVP);
 int  ldRegCacheMatchForQuery(LdRegCache* cacheP, char** entityIdV, const char* idPattern,
@@ -284,7 +284,7 @@ void ldRegCacheMatchRelease(LdRegCacheItem** matchV, int n);</pre>
 lock and then calls <code>ldRegCacheMatchRelease</code> - never <code>free(matchV)</code>. A dispatcher asks once per
 mode (exclusive, redirect, inclusive) and sequences the passes. Writers take <code>ldRegCacheWrLock</code>.</p>
 <p>Around the cache: <code>ldCsrSubNotify.h</code> - subscriptions to registrations and their CsourceNotifications;
-<code>ldDiscovery.h</code> - § 5.10.2 discovery; <code>ldProbeSourceIdentity.h</code> - a new registration's
+<code>ldDiscovery.h</code> - § 12.3.3 discovery; <code>ldProbeSourceIdentity.h</code> - a new registration's
 <code>/info/sourceIdentity</code>, probed after the response (<code>ldRegCacheProbePending</code>).</p>
 
 <h2 id="distributed">Distributed operations</h2>
@@ -297,7 +297,7 @@ off, the forwarding matchers find nothing and every operation stays local; the R
   <tr><td>ldCsourceAlias.h, ldDistOpLoopDetected</td><td>loops: this broker's per-tenant alias in the Via header (<a href="#docs/options/csourceAlias">--csourceAlias</a>); a forward that would come back is not sent</td></tr>
   <tr><td>ldDistOpForwardContext</td><td>the <code>@context</code> a forward to this registration uses - its <code>jsonldContext</code></td></tr>
   <tr><td>ldEntityFragment.h, ldWriteResult.h</td><td>a write split by RegistrationInfo; the answers merged into one UpdateResult</td></tr>
-  <tr><td>ldDistMerge.h</td><td>versions of one entity from several sources merged (§ 4.5.5.3)</td></tr>
+  <tr><td>ldDistMerge.h</td><td>versions of one entity from several sources merged (§ 8.5.3)</td></tr>
   <tr><td>ldDistSub.h</td><td>a subscription forwarded to the matching sources as subordinates, kept in step on PATCH and DELETE of the subscription and on registration changes; their notifications come back to <code>ldBrokerHttpEndpoint</code>. A new registration gets the subordinates of the subscriptions it matches (<code>ldDistSubOnRegCreate</code>), a deleted one loses them (<code>ldDistSubOnRegDelete</code>), and a PATCHed one (§ 10.5.2.4, <code>ldDistSubOnRegUpdate</code>) is compared before and after: a subordinate still matching at the same endpoint and tenant has its <code>entities</code> PATCHed at the source when they changed; one no longer matching (the type, the operations, a Via loop) or whose registration moved endpoint or tenant is DELETEd where it was; one matching now with no subordinate is POSTed. None of it without <code>--distributed</code></td></tr>
 </table>
 <p><code>ldSplitEntities</code> (<a href="#docs/options/noSplitEntities">--noSplitEntities</a> turns it off) decides
