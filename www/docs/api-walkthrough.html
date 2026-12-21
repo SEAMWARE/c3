@@ -38,7 +38,7 @@ one, the NGSI-LD core context (<a href="#docs/jsonld">JSON-LD and @context</a>).
 <pre><span class="c"># by type</span>
 curl 'http://localhost:1026/ngsi-ld/v1/entities?type=Vehicle'
 
-<span class="c"># by the values of an attribute (q, § 4.9)</span>
+<span class="c"># by the values of an attribute (q, § 7.2.3)</span>
 curl 'http://localhost:1026/ngsi-ld/v1/entities?type=Vehicle&amp;q=speed>50'
 
 <span class="c"># only the vehicles that have a speed (q, an attribute alone: it exists)</span>
@@ -73,7 +73,7 @@ curl -X POST http://localhost:1026/ngsi-ld/v1/entities/urn:ngsi-ld:Vehicle:A100/
   -H 'Content-Type: application/json' \
   -d '{ "colour": { "type": "Property", "value": "black" } }'
 
-<span class="c"># the entity merge-patched (§ 5.6.16)</span>
+<span class="c"># the entity merge-patched (§ 10.2.9)</span>
 curl -X PATCH http://localhost:1026/ngsi-ld/v1/entities/urn:ngsi-ld:Vehicle:A100 \
   -H 'Content-Type: application/json' \
   -d '{ "speed": { "type": "Property", "value": 95 } }'

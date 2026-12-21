@@ -72,7 +72,7 @@ function toggle(open, label, onClick) {
 }
 
 //
-// NGSI-LD names: an attribute's or a type's name may not hold these (TS 104-176 § 4.6.2), and an entity's own
+// NGSI-LD names: an attribute's or a type's name may not hold these (TS 104-175 § 5.2.2.3), and an entity's own
 // members are not attributes
 //
 const FORBIDDEN = /[\s<>"'=;()]/;

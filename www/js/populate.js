@@ -299,7 +299,7 @@ export function populateGenerate(spec, now = new Date()) {
     for (let i = 0; i < T.count; i++) {
       const id = T.ids[i];
       const e = { id, type };
-      const h = { id, type };                    // the temporal representation (§ 4.5.7): attribute -> its instances
+      const h = { id, type };                    // the temporal representation (§ 5.3.2.5): attribute -> its instances
       let changing = 0;
       for (const m of makers) {
         const v = m.make(i);
