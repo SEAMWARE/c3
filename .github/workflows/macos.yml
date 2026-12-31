@@ -42,8 +42,8 @@ jobs:
       - name: corBase's tests - coroutines on the event loop (kqueue)
         run: make -C corBase BUILD=debug EXTRA_CFLAGS="-Wno-nonportable-include-path" obj/debug/corBaseTest && corBase/obj/debug/corBaseTest
 
-      - name: corHttp's tests - listening, files (sendfile) and streams (the eventfd)
-        run: make -C corHttp BUILD=debug EXTRA_CFLAGS="-Wno-nonportable-include-path" listenTest streamTest
+      - name: corHttp's tests - listening, files (sendfile) and streams (the eventfd) among them
+        run: make -C corHttp BUILD=debug EXTRA_CFLAGS="-Wno-nonportable-include-path" test
 
       - name: Build c3
         run: make -C c3
